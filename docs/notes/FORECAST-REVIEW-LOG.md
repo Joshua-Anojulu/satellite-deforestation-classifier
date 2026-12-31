@@ -12,15 +12,15 @@ The plan is not yet scientifically safe to implement. I read `FORECAST-PLAN.md` 
 
    Fix — Designate 2021 as training, 2022 as validation, and later years as tests, or obtain earlier predictor histories; do not call the training origin a forecast.
 
-2. **`≤ T` is not a temporal availability firewall.** Existing provenance shows some nominal-2020 composites end in February/March while others end in August/September. The proposed “forest at T” mask and prior-clearing feature can therefore use losses occurring after the local imagery cutoff; annual GFC releases also arrive after the year ends. [The plan additionally admits that contemporary roads and WDPA can post-date early outcomes](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:112>), which is direct feature leakage, not a disclosure-only limitation.
+2. **`≤ T` is not a temporal availability firewall.** Existing provenance shows some nominal-2020 composites end in February/March while others end in August/September. The proposed “forest at T” mask and prior-clearing feature can therefore use losses occurring after the local imagery cutoff; annual GFC releases also arrive after the year ends. [The plan additionally admits that contemporary roads and WDPA can post-date early outcomes](FORECAST-PLAN.md#L112), which is direct feature leakage, not a disclosure-only limitation.
 
    Fix — Define an exact issue date for every origin, make a source-by-source availability table, and exclude every observation, map revision, and static-layer vintage unavailable on that date.
 
-3. **“Forest at T” is undefined and overclaimed.** GFC supplies `treecover2000`, a gross stand-replacement `lossyear`, and a gain layer ending in 2012; it does not supply an independently observed forest mask for each T. The current [label definition](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:37>) omits the canopy threshold, `datamask`, regrowth treatment, and repeated-disturbance treatment. The official catalog confirms these semantics. [Hansen GFC v1.13 documentation](https://developers.google.com/earth-engine/datasets/catalog/UMD_hansen_global_forest_change_2025_v1_13)
+3. **“Forest at T” is undefined and overclaimed.** GFC supplies `treecover2000`, a gross stand-replacement `lossyear`, and a gain layer ending in 2012; it does not supply an independently observed forest mask for each T. The current [label definition](FORECAST-PLAN.md#L37) omits the canopy threshold, `datamask`, regrowth treatment, and repeated-disturbance treatment. The official catalog confirms these semantics. [Hansen GFC v1.13 documentation](https://developers.google.com/earth-engine/datasets/catalog/UMD_hansen_global_forest_change_2025_v1_13)
 
    Fix — Lock a formula such as `datamask==1 ∧ treecover2000≥θ ∧ (lossyear==0 or lossyear>T)`, call it “GFC-eligible 2000-baseline tree cover remaining at T,” and run canopy-threshold sensitivities.
 
-4. **Hansen timing error can turn the forecaster into a delayed detector.** Late-year disturbance may be assigned to the following GFC year; consequently, a T optical/SAR composite may already display clearing labeled `T+1`. Merely disclosing boundary blur, as [the plan proposes](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:109>), does not protect the estimand. [Published GFC timing discussion](https://www.nature.com/articles/s41893-024-01450-3)
+4. **Hansen timing error can turn the forecaster into a delayed detector.** Late-year disturbance may be assigned to the following GFC year; consequently, a T optical/SAR composite may already display clearing labeled `T+1`. Merely disclosing boundary blur, as [the plan proposes](FORECAST-PLAN.md#L109), does not protect the estimand. [Published GFC timing discussion](https://www.nature.com/articles/s41893-024-01450-3)
 
    Fix — Audit independent disturbance dates on a stratified sample and add a one-year-gap or boundary-exclusion sensitivity demonstrating that the model is forecasting rather than detecting already-completed loss.
 
@@ -60,7 +60,7 @@ The plan is not yet scientifically safe to implement. I read `FORECAST-PLAN.md` 
 
 | Trap | Audit | One-line fix |
 |---|---|---|
-| PIF identifiability | PIF is absent from the new pipeline, but the justification is false: section 11 explicitly retracts the claimed PIF identifiability wall and identifies a same-granule external annulus ([post-mortem](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/CONTEXT_HANDOFF.md:305>)). | State that PIF is unnecessary for this predictive design, not impossible, and retain an explicit radiometric-drift audit. |
+| PIF identifiability | PIF is absent from the new pipeline, but the justification is false: section 11 explicitly retracts the claimed PIF identifiability wall and identifies a same-granule external annulus (post-mortem in `CONTEXT_HANDOFF.md` line 305, a local working file that is not in this repository). | State that PIF is unnecessary for this predictive design, not impossible, and retain an explicit radiometric-drift audit. |
 | Moving-reference cancellation | Not demonstrably avoided: “per-scene/self-referential normalization” is undefined and could be exactly the within-site-year moving reference that fabricated trends in the retired design. | Use harmonized surface reflectance/indices with fixed training-fold normalization constants; prohibit per-scene centering or scaling in a written formula. |
 | Equal-allocation floor | Avoided procedurally but not scientifically: deleting the gate lets a three-site region support an unjustified generalization claim. | Replace the arbitrary site floor with an event-count/power-based evaluability gate and downgrade claims when it fails. |
 
@@ -74,7 +74,7 @@ The plan is not yet scientifically safe to implement. I read `FORECAST-PLAN.md` 
 
    Fix — Match orbit/satellite sampling across years where possible, include valid-acquisition counts, and test whether a classifier can predict year from nominally stable SAR pixels.
 
-15. **The stated Congo rationale contradicts existing evidence.** The plan calls SAR a direct fix for a “cloud-driven” Congo failure, but the handoff says the composites were clean and AdaBN rescued a genuine domain-shift failure ([existing result](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/CONTEXT_HANDOFF.md:171>)). SAR may help, but that has not been established.
+15. **The stated Congo rationale contradicts existing evidence.** The plan calls SAR a direct fix for a “cloud-driven” Congo failure, but the handoff says the composites were clean and AdaBN rescued a genuine domain-shift failure (`CONTEXT_HANDOFF.md` line 171, a local working file that is not in this repository). SAR may help, but that has not been established.
 
    Fix — Remove the cloud-causation claim and treat SAR benefit as a hypothesis tested by the prespecified modality ablations.
 
@@ -166,7 +166,7 @@ V2 is substantially better, but three core safeguards remain scientifically inco
 
 ## Remaining material problems
 
-1. **The operational clock is still missing.** The [temporal table](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:23>) defines origin years but never defines an issue date. At 31 December T, GFC loss through T generally has not yet been released; if the issue date waits for that release, part of outcome year T+1 has already elapsed. Filtering a modern GFC version to `lossyear ≤ T` also uses retrospective revisions unavailable historically.
+1. **The operational clock is still missing.** The [temporal table](FORECAST-PLAN.md#L23) defines origin years but never defines an issue date. At 31 December T, GFC loss through T generally has not yet been released; if the issue date waits for that release, part of outcome year T+1 has already elapsed. Filtering a modern GFC version to `lossyear ≤ T` also uses retrospective revisions unavailable historically.
 
    Fix — For every origin, specify one calendar issue date and the exact historical product release available then; use GFC only through the last released year, or explicitly downgrade the study to “retrospective pseudo-operational evaluation.”
 
@@ -187,11 +187,11 @@ V2 is substantially better, but three core safeguards remain scientifically inco
 
    Fix — Prespecify the reference imagery/alert source, sampling strata and size, uncertainty window around year boundaries, exclusion rule, and the quantitative condition required to retain the forecasting claim.
 
-6. **The event-based evaluability gate is still only a promise.** [Lines 131–133](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:131>) do not define connectivity, minimum event size/separation, temporal merging, required event count, required positive-site count, or how the threshold derives from desired precision. Hundreds of connected components in three landscapes still do not create regional replication.
+6. **The event-based evaluability gate is still only a promise.** [Lines 131–133](FORECAST-PLAN.md#L131) do not define connectivity, minimum event size/separation, temporal merging, required event count, required positive-site count, or how the threshold derives from desired precision. Hundreds of connected components in three landscapes still do not create regional replication.
 
    Fix — Before test access, freeze the event algorithm and a simulation- or CI-width-derived dual gate requiring both adequate independent sites and adequate events; include sensitivity to 4/8-connectivity and event merging.
 
-7. **The normalization is conceptually fixed but textually ambiguous.** [Section 6](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:79>) says constants are estimated once on “training origins,” which could include the held-out LOSO site, while line 129 says preprocessing is fold-local. The latter must control. The pseudo-invariant audit must not trigger test-dependent renormalization.
+7. **The normalization is conceptually fixed but textually ambiguous.** [Section 6](FORECAST-PLAN.md#L79) says constants are estimated once on “training origins,” which could include the held-out LOSO site, while line 129 says preprocessing is fold-local. The latter must control. The pseudo-invariant audit must not trigger test-dependent renormalization.
 
    Fix — State: “For each LOSO fold, fit constants using origin-2020 pixels from the 11 frame training sites only; apply unchanged to validation and held-out-site test data; test-origin drift audits are diagnostic only.”
 
@@ -278,7 +278,7 @@ V3 resolves the forest-population formula, fixed fold-local normalization, stati
 
    Fix — Either freeze 2023 as the primary test and delete the second-most-recent rule, or update every origin, download, LOSO, gap, and embargo statement consistently to a 2024 primary test and 2025 extra test.
 
-2. **The claimed issue-date firewall still has no issue date.** [Section 3](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:66>) says snapshots must precede the origin’s issue date, but nowhere defines that date. “≤ T” is insufficient for roads, WDPA releases, acquisitions, or GFC publication latency.
+2. **The claimed issue-date firewall still has no issue date.** [Section 3](FORECAST-PLAN.md#L66) says snapshots must precede the origin’s issue date, but nowhere defines that date. “≤ T” is insufficient for roads, WDPA releases, acquisitions, or GFC publication latency.
 
    Fix — Freeze a date such as `December 31 T` for every origin, require acquisition/publication timestamps no later than that date, and explicitly state that final-version GFC loss through T is a retrospective-label exception rather than historically available information.
 
@@ -351,7 +351,7 @@ V4 resolves the test-year contradiction, fixes the issue date, makes the retrosp
 
 ## Remaining material flaws
 
-1. **The hierarchical bootstrap reintroduces the spatial-independence error.** [Lines 142–144](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:142>) resample pixels independently within sites. Nearby loss and forest pixels are strongly autocorrelated, so this will narrow AP-lift and model-difference intervals and can incorrectly pass both the regional gate and deep-model headline gate.
+1. **The hierarchical bootstrap reintroduces the spatial-independence error.** [Lines 142–144](FORECAST-PLAN.md#L142) resample pixels independently within sites. Nearby loss and forest pixels are strongly autocorrelated, so this will narrow AP-lift and model-difference intervals and can incorrectly pass both the regional gate and deep-model headline gate.
 
    Fix — Resample sites and then spatial blocks larger than the measured autocorrelation range/receptive field, using identical resamples for paired model comparisons.
 
@@ -369,7 +369,7 @@ V4 resolves the test-year contradiction, fixes the issue date, makes the retrosp
 
 ## Minor clarifications
 
-- The GFC exception in [the firewall](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:54>) should explicitly say it covers both the eligibility mask and GFC-derived hazard predictors; calling all of it a “retrospective label” is imprecise.
+- The GFC exception in [the firewall](FORECAST-PLAN.md#L54) should explicitly say it covers both the eligibility mask and GFC-derived hazard predictors; calling all of it a “retrospective label” is imprecise.
 
 - Define the acquisition-year probe’s multiclass score, for example macro one-vs-rest ROC-AUC.
 
@@ -429,7 +429,7 @@ V5 fixes the core round-4 defects in principle: spatial blocks replace independe
 
    Fix — Freeze a 95% paired spatial-block-bootstrap lower bound and apply the same undefined-replicate gate.
 
-One minor wording cleanup remains: [the provenance section](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:95>) should say GFC coverage verifies the frozen 2023 test and determines only optional embargoed years, rather than “set §1” from coverage.
+One minor wording cleanup remains: [the provenance section](FORECAST-PLAN.md#L95) should say GFC coverage verifies the frozen 2023 test and determines only optional embargoed years, rather than “set §1” from coverage.
 
 VERDICT: REVISE
 ### Claude's response — all 4 round-5 items incorporated (v6-final); loop terminated at MAX_ROUNDS
@@ -466,31 +466,31 @@ off. Codex respected the fence — it raised no out-of-scope objection._
 
 The v6 changes are not fully reproducible. r5#2 and the GFC wording fix pass; r5#1, r5#3, and r5#4 remain materially under-specified.
 
-1. **The variogram-range estimator is still incomplete.** The plan specifies an empirical semivariogram and 95%-of-sill crossing, but not the residual-generating model, semivariance estimator, lag bins, maximum lag, sill estimator, pooling weights across sites/origins, first-crossing rule, interpolation, or conversion of the range to integer pixels. These were expressly part of the [round-5 reproducibility objection](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-REVIEW-LOG.md:416>) and can materially change \(L\) and every resulting gate. See [FORECAST-PLAN.md:157](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:157>).
+1. **The variogram-range estimator is still incomplete.** The plan specifies an empirical semivariogram and 95%-of-sill crossing, but not the residual-generating model, semivariance estimator, lag bins, maximum lag, sill estimator, pooling weights across sites/origins, first-crossing rule, interpolation, or conversion of the range to integer pixels. These were expressly part of the [round-5 reproducibility objection](FORECAST-REVIEW-LOG.md#L416) and can materially change \(L\) and every resulting gate. See [FORECAST-PLAN.md:157](FORECAST-PLAN.md#L157).
 
    **Fix —** Freeze the residual source and exact Matheron/other estimator, lag-bin edges and maximum, sill and pooling formulas, crossing/interpolation rule, and `ceil(range / pixel_size)` separately at 30 m and 90 m.
 
-2. **The block construction is internally contradictory and incomplete.** “Non-overlapping … moving blocks” combines two distinct bootstrap designs; a moving-block bootstrap normally has overlapping candidate blocks. The tiling anchor, number of site draws, block-selection probabilities, and treatment of the final overshooting block are also unstated. Partial edge blocks make uniform-block and pixel-proportional sampling numerically different. See [FORECAST-PLAN.md:160](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:160>).
+2. **The block construction is internally contradictory and incomplete.** “Non-overlapping … moving blocks” combines two distinct bootstrap designs; a moving-block bootstrap normally has overlapping candidate blocks. The tiling anchor, number of site draws, block-selection probabilities, and treatment of the final overshooting block are also unstated. Partial edge blocks make uniform-block and pixel-proportional sampling numerically different. See [FORECAST-PLAN.md:160](FORECAST-PLAN.md#L160).
 
    **Fix —** Choose one design—for example, grid-aligned non-overlapping tiles anchored at each site’s raster origin—then state that exactly \(S\) sites are drawn, candidate blocks are sampled uniformly, and the full final block and all duplicate pixels are retained.
 
-3. **Exact random reproducibility is absent.** “Seed everything” does not provide a seed, RNG algorithm, or deterministic site/block ordering; with only 1,000 replicates, different seeds can change a borderline gate. See [FORECAST-PLAN.md:99](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:99>).
+3. **Exact random reproducibility is absent.** “Seed everything” does not provide a seed, RNG algorithm, or deterministic site/block ordering; with only 1,000 replicates, different seeds can change a borderline gate. See [FORECAST-PLAN.md:99](FORECAST-PLAN.md#L99).
 
    **Fix —** Freeze a numeric seed, RNG family/version, and canonical ordering for sites, blocks, pixels, and survey records.
 
-4. **The detector-audit sampling design is not actually frozen.** “~180,” “further stratified by site,” and “frozen per-site inclusion probabilities” provide neither exact sample sizes nor a rule that produces those probabilities, including rounding and undersized-stratum handling. Consequently, two analysts cannot select the same audit or weights. See [FORECAST-PLAN.md:83](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:83>).
+4. **The detector-audit sampling design is not actually frozen.** “~180,” “further stratified by site,” and “frozen per-site inclusion probabilities” provide neither exact sample sizes nor a rule that produces those probabilities, including rounding and undersized-stratum handling. Consequently, two analysts cannot select the same audit or weights. See [FORECAST-PLAN.md:83](FORECAST-PLAN.md#L83).
 
    **Fix —** Set an exact biome sample size and a deterministic site-allocation rule, specify SRS without replacement within sites, census handling for small strata, and give \(\pi_{bs}=n_{bs}/N_{bs}\).
 
-5. **The survey estimand and decision calculations remain ambiguous.** The plan does not say whether detector share is pixel- or geodesic-area-weighted, give the linearized-variance formula/FPC, define the UCB construction, or define “weighted-corrected targeting-efficiency”—including its budget, resolution, aggregation, denominator, and treatment of detector cases. An asymmetric bootstrap interval also has no unique “half-width.” See [FORECAST-PLAN.md:91](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:91>).
+5. **The survey estimand and decision calculations remain ambiguous.** The plan does not say whether detector share is pixel- or geodesic-area-weighted, give the linearized-variance formula/FPC, define the UCB construction, or define “weighted-corrected targeting-efficiency”—including its budget, resolution, aggregation, denominator, and treatment of detector cases. An asymmetric bootstrap interval also has no unique “half-width.” See [FORECAST-PLAN.md:91](FORECAST-PLAN.md#L91).
 
    **Fix —** Write the Hájek ratio and stratified variance formulas explicitly, freeze the one-sided UCB critical value/transformation, and define the corrected headline statistic and comparison as a precise formula at a named budget, scale, and aggregation level.
 
-6. **The gap confidence level is named, but its bound is not uniquely defined.** A one-sided 95% bootstrap lower bound ordinarily uses the 5th percentile, whereas the lower endpoint of a two-sided 95% interval uses the 2.5th percentile; percentile, basic, and BCa intervals also differ. Section 10’s generic “95% interval” does not resolve this. See [FORECAST-PLAN.md:77](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:77>) and [FORECAST-PLAN.md:165](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:165>).
+6. **The gap confidence level is named, but its bound is not uniquely defined.** A one-sided 95% bootstrap lower bound ordinarily uses the 5th percentile, whereas the lower endpoint of a two-sided 95% interval uses the 2.5th percentile; percentile, basic, and BCa intervals also differ. Section 10’s generic “95% interval” does not resolve this. See [FORECAST-PLAN.md:77](FORECAST-PLAN.md#L77) and [FORECAST-PLAN.md:165](FORECAST-PLAN.md#L165).
 
    **Fix —** Freeze the interval algorithm—for example, percentile \(q_{.025},q_{.975}\) for two-sided gates and percentile \(q_{.05}\) for the one-sided gap non-inferiority LCB.
 
-7. **The §F frozen list does not explicitly include the newly frozen uncertainty procedures.** Section 10 calls the bootstrap “fully frozen,” but §F’s apparently exhaustive “Frozen NOW” list names metrics and budgets without naming the bootstrap, survey estimator, or CI constructions. See [FORECAST-PLAN.md:17](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:17>).
+7. **The §F frozen list does not explicitly include the newly frozen uncertainty procedures.** Section 10 calls the bootstrap “fully frozen,” but §F’s apparently exhaustive “Frozen NOW” list names metrics and budgets without naming the bootstrap, survey estimator, or CI constructions. See [FORECAST-PLAN.md:17](FORECAST-PLAN.md#L17).
 
    **Fix —** Add the complete bootstrap, audit-estimator, and confidence-bound procedures to §F’s frozen-now list.
 
@@ -536,31 +536,31 @@ Re-submitted to the same session as round 7.
 
 V7 is substantially tighter, but it is still not reproducible from the text alone. One survey formula is internally contradictory, and several remaining choices can change pass/fail decisions.
 
-1. **The variogram input and units remain ambiguous.** “Contagion-baseline predicted probability” does not specify raw versus calibrated probabilities, in-sample versus out-of-sample predictions, or the fold-specific fitted model. Also, the range is expressed through one-pixel bins but then divided by `pixel_size`, leaving its physical unit unclear. Empty lag bins and whether \(L\) is recomputed per outer fold are unspecified. See [FORECAST-PLAN.md:177](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:177>).
+1. **The variogram input and units remain ambiguous.** “Contagion-baseline predicted probability” does not specify raw versus calibrated probabilities, in-sample versus out-of-sample predictions, or the fold-specific fitted model. Also, the range is expressed through one-pixel bins but then divided by `pixel_size`, leaving its physical unit unclear. Empty lag bins and whether \(L\) is recomputed per outer fold are unspecified. See [FORECAST-PLAN.md:177](FORECAST-PLAN.md#L177).
 
    **Fix —** For each outer fold and scale, name the exact prediction artifact and eligibility mask, define bin \(k\) in metres, specify empty-bin handling, record range/RF radius in metres, and use the resulting fold-specific \(L\) for that held-out site.
 
-2. **The bootstrap stopping population is undefined.** “Drawn pixels” and “site pixel count” could mean all raster cells, eligible evaluation-population pixels, or non-nodata cells. Tiles containing few or no eligible pixels make these alternatives produce different replicate sizes and undefined-AP rates. See [FORECAST-PLAN.md:191](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:191>).
+2. **The bootstrap stopping population is undefined.** “Drawn pixels” and “site pixel count” could mean all raster cells, eligible evaluation-population pixels, or non-nodata cells. Tiles containing few or no eligible pixels make these alternatives produce different replicate sizes and undefined-AP rates. See [FORECAST-PLAN.md:191](FORECAST-PLAN.md#L191).
 
    **Fix —** State exactly which cells count toward the stopping total and metrics, including whether zero-eligible tiles remain candidates.
 
-3. **The RNG stream mapping is still call-order-dependent.** `SeedSequence.spawn` produces children sequentially, but the plan does not enumerate analyses or map an `(analysis, replicate)` tuple to a child index. Analysts running analyses in different orders will obtain different replicates and survey samples. See [FORECAST-PLAN.md:116](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:116>).
+3. **The RNG stream mapping is still call-order-dependent.** `SeedSequence.spawn` produces children sequentially, but the plan does not enumerate analyses or map an `(analysis, replicate)` tuple to a child index. Analysts running analyses in different orders will obtain different replicates and survey samples. See [FORECAST-PLAN.md:116](FORECAST-PLAN.md#L116).
 
    **Fix —** Assign fixed numeric analysis codes and instantiate each stream directly with `SeedSequence(42, spawn_key=(analysis_code, replicate))`, including a designated survey-sampling code.
 
-4. **The audit allocation can assign zero or one observation to a nonempty site.** Largest-remainder proportional allocation does not guarantee \(n_s>0\), or \(n_s\ge2\) for variance estimation, when \(N_s>5\) but is small relative to its biome. Equal-remainder tie-breaking is also unspecified. A zero inclusion probability invalidates the Hájek estimator. See [FORECAST-PLAN.md:91](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:91>).
+4. **The audit allocation can assign zero or one observation to a nonempty site.** Largest-remainder proportional allocation does not guarantee \(n_s>0\), or \(n_s\ge2\) for variance estimation, when \(N_s>5\) but is small relative to its biome. Equal-remainder tie-breaking is also unspecified. A zero inclusion probability invalidates the Hájek estimator. See [FORECAST-PLAN.md:91](FORECAST-PLAN.md#L91).
 
    **Fix —** Guarantee at least two observations in every noncensus nonempty site before proportional apportionment, break remainder ties by ascending site ID, and define every census stratum’s variance contribution as zero.
 
-5. **The stated detector-share UCB is mathematically contradictory.** The text gives \(D̂+1.645\sqrt{V̂(D̂)}\), which is a probability-scale Wald bound, while simultaneously saying it is computed on the logit scale. A logit bound requires a delta-method transformed standard error. It is also undefined when \(D̂=0\) or \(1\)—a plausible audit outcome—and the ordinary Taylor/Wald estimate can then produce a falsely degenerate bound. See [FORECAST-PLAN.md:99](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:99>).
+5. **The stated detector-share UCB is mathematically contradictory.** The text gives \(D̂+1.645\sqrt{V̂(D̂)}\), which is a probability-scale Wald bound, while simultaneously saying it is computed on the logit scale. A logit bound requires a delta-method transformed standard error. It is also undefined when \(D̂=0\) or \(1\)—a plausible audit outcome—and the ordinary Taylor/Wald estimate can then produce a falsely degenerate bound. See [FORECAST-PLAN.md:99](FORECAST-PLAN.md#L99).
 
    **Fix —** Give the exact transformed formula, e.g. `expit(logit(D̂)+1.645·sqrt(V̂)/(D̂(1−D̂)))`, and freeze a valid boundary-safe survey interval for \(D̂∈\{0,1\}\).
 
-6. **`TE_corr` still lacks an executable formula.** Only sampled positives have \(d_i\) and \(w_i\), while “each 2023 positive” suggests the full population. It is also unclear whether the original top-5%-area target set remains fixed or is recomputed, and whether 5% is selected globally or separately within sites before pooling. These choices change the corrected recall. See [FORECAST-PLAN.md:107](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:107>).
+6. **`TE_corr` still lacks an executable formula.** Only sampled positives have \(d_i\) and \(w_i\), while “each 2023 positive” suggests the full population. It is also unclear whether the original top-5%-area target set remains fixed or is recomputed, and whether 5% is selected globally or separately within sites before pooling. These choices change the corrected recall. See [FORECAST-PLAN.md:107](FORECAST-PLAN.md#L107).
 
    **Fix —** Define `TE_corr = Σ_sample a_i w_i(1−d_i)z_i / Σ_sample a_i w_i(1−d_i)`, where \(z_i\) is membership in an explicitly frozen global or per-site target set from the uncorrected map.
 
-7. **Bootstrap quantiles are not exactly reproducible.** `q0.025`, `q0.05`, and related quantiles have multiple finite-sample interpolation conventions, and the text does not explicitly say that undefined replicates are removed before computing them. See [FORECAST-PLAN.md:197](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:197>).
+7. **Bootstrap quantiles are not exactly reproducible.** `q0.025`, `q0.05`, and related quantiles have multiple finite-sample interpolation conventions, and the text does not explicitly say that undefined replicates are removed before computing them. See [FORECAST-PLAN.md:197](FORECAST-PLAN.md#L197).
 
    **Fix —** Specify, for example, `numpy.quantile(defined_replicates, q, method="linear")`, with the undefined fraction calculated against all 1,000 attempted replicates.
 
@@ -632,11 +632,11 @@ implementation and unit tests pinning residual numerical conventions._
 
 Two material problems remain.
 
-1. **The variogram’s “out-of-fold” predictions are not leakage-safe by construction.** For outer held-out site \(h\), reusing ordinary 12-site LOSO predictions for the other 11 sites can involve models trained with data from \(h\), allowing \(h\) to influence its own \(L\), contrary to the stated firewall. Inner cross-fitting among only the 11 sites would produce different residuals and ranges. See [FORECAST-PLAN.md:207](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:207>).
+1. **The variogram’s “out-of-fold” predictions are not leakage-safe by construction.** For outer held-out site \(h\), reusing ordinary 12-site LOSO predictions for the other 11 sites can involve models trained with data from \(h\), allowing \(h\) to influence its own \(L\), contrary to the stated firewall. Inner cross-fitting among only the 11 sites would produce different residuals and ranges. See [FORECAST-PLAN.md:207](FORECAST-PLAN.md#L207).
 
    **Fix —** Specify that, within each outer fold, each residual-site prediction is generated by an inner leave-one-site-out fit using only the other 10 non-held-out sites, with the exact temporal training/validation roles preserved.
 
-2. **The audit allocation can request more samples than a stratum contains.** After assigning the two-sample floors, the remaining budget is apportioned proportional to the original \(N_s\), rather than remaining capacity \(N_s-2\). For example, \(N=(6,175)\) with budget 180 assigns the six-pixel site more than six samples. See [FORECAST-PLAN.md:91](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:91>).
+2. **The audit allocation can request more samples than a stratum contains.** After assigning the two-sample floors, the remaining budget is apportioned proportional to the original \(N_s\), rather than remaining capacity \(N_s-2\). For example, \(N=(6,175)\) with budget 180 assigns the six-pixel site more than six samples. See [FORECAST-PLAN.md:91](FORECAST-PLAN.md#L91).
 
    **Fix —** Apportion the post-floor budget proportional to remaining capacities \(N_s-2\), with capped iterative redistribution if necessary.
 
@@ -667,8 +667,8 @@ Re-submitted as round 9.
 
 Both round-8 findings are correctly resolved:
 
-- Variogram residuals now use inner cross-fitting confined to the 11 non-held-out sites, so outer site \(h\) cannot influence its own \(L\). The temporal roles remain consistent with nested LOSO. [FORECAST-PLAN.md:210](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:210>)
-- Audit allocation now uses remaining capacity \(N_{bs}-2\), caps census allocations, and redistributes excess deterministically; it cannot request more observations than exist. [FORECAST-PLAN.md:91](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:91>)
+- Variogram residuals now use inner cross-fitting confined to the 11 non-held-out sites, so outer site \(h\) cannot influence its own \(L\). The temporal roles remain consistent with nested LOSO. [FORECAST-PLAN.md:210](FORECAST-PLAN.md#L210)
+- Audit allocation now uses remaining capacity \(N_{bs}-2\), caps census allocations, and redistributes excess deterministically; it cannot request more observations than exist. [FORECAST-PLAN.md:91](FORECAST-PLAN.md#L91)
 
 The freezes are internally consistent with §F, the chronology, evaluation gates, and leakage firewall. Under the stated reference-implementation-and-unit-tests standard, the plan is reproducible enough to implement without unresolved choices that would materially alter reported numbers or pass/fail decisions.
 
@@ -746,7 +746,7 @@ e_i=a_i(1-d_i)(z_i-\widehat R).
 \]
 
 The variance must use the ratio denominator  
-\(\widehat X^2=[\sum w_i a_i(1-d_i)]^2\), with the stated stratified \(N_s^2(1-f_s)s^2_{e,s}/n_s\) terms. That is the natural interpretation of “applied to the `TE_corr` ratio” in [section 4](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:134>).
+\(\widehat X^2=[\sum w_i a_i(1-d_i)]^2\), with the stated stratified \(N_s^2(1-f_s)s^2_{e,s}/n_s\) terms. That is the natural interpretation of “applied to the `TE_corr` ratio” in [section 4](FORECAST-PLAN.md#L134).
 
 The constant requires one nuance:
 
@@ -755,7 +755,7 @@ The constant requires one nuance:
 
 Thus, \(1.96\) is not uniquely required by the absolute value, but it is correct for the stricter confidence standard v10 explicitly adopts.
 
-3. **No material inconsistency is introduced.** The survey uncertainty is conditional on the fixed full-raster target set, while the headline bootstrap half-width remains the prespecified tolerance; there is no double-counting. `TE_headline` has no audit-sampling variance, though its spatial uncertainty still determines that half-width. The rule remains frozen under §F, does not affect the temporal firewall or LOSO nesting, and the revised [deep-model gate](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/FORECAST-PLAN.md:193>) now correctly points to the paired §10(d) hierarchical block bootstrap.
+3. **No material inconsistency is introduced.** The survey uncertainty is conditional on the fixed full-raster target set, while the headline bootstrap half-width remains the prespecified tolerance; there is no double-counting. `TE_headline` has no audit-sampling variance, though its spatial uncertainty still determines that half-width. The rule remains frozen under §F, does not affect the temporal firewall or LOSO nesting, and the revised [deep-model gate](FORECAST-PLAN.md#L193) now correctly points to the paired §10(d) hierarchical block bootstrap.
 
 VERDICT: APPROVED
 

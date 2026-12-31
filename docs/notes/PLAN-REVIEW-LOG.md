@@ -27,7 +27,7 @@ Two threats added by Claude during plan-writing, not raised in the grill:
 
 The plan is not sound enough to implement as written. The core ablation cannot isolate condition history from prior clearing, and several validation assumptions are statistically invalid.
 
-1. **The primary contrast does not exist.** The plan requires `(B+C) vs E`, but defines only A, B, C, D, and `E=B+C+D`; `C vs D` is non-nested and cannot estimate history’s incremental value ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:118>)).  
+1. **The primary contrast does not exist.** The plan requires `(B+C) vs E`, but defines only A, B, C, D, and `E=B+C+D`; `C vs D` is non-nested and cannot estimate history’s incremental value ([PLAN.md](PLAN.md#L118)).  
    Fix: Add `B+C` and use `B+C` versus `B+C+D_history` as the prespecified primary contrast.
 
 2. **The feature blocks do not represent clean constructs.** B includes `treecover2000`—forest stock, not contagion—while D includes minimum NDVI level and other snapshot-dependent quantities.  
@@ -42,7 +42,7 @@ The plan is not sound enough to implement as written. The core ablation cannot i
 5. **An ablation cannot establish a physical separation between condition and contagion.** Edge effects, roads, canopy fragmentation, and unmeasured access variables affect both blocks, so a performance delta is predictive—not causal—evidence.  
    Fix: Claim only incremental predictive information conditional on measured contagion, or add spatial matching/orthogonalization if a causal “condition effect” is intended.
 
-6. **The normalization explicitly leaks test outcomes.** Selecting invariant pixels using zero 2021–2024 loss uses held-out labels; being a site-level scalar does not make label-dependent preprocessing acceptable ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:82>)).  
+6. **The normalization explicitly leaks test outcomes.** Selecting invariant pixels using zero 2021–2024 loss uses held-out labels; being a site-level scalar does not make label-dependent preprocessing acceptable ([PLAN.md](PLAN.md#L82)).  
    Fix: Define every reference population using data through 2020 only and reserve the future-defined version solely as a clearly labeled post-hoc diagnostic.
 
 7. **The “stable forest” normalization is circular.** Forest with no stand-replacement loss can still undergo the degradation or drought response being studied, so anchoring its annual median can normalize away the hypothesized signal; an additive NDVI offset also cannot prove that remaining cell-level trends are real.  
@@ -51,7 +51,7 @@ The plan is not sound enough to implement as written. The core ablation cannot i
 8. **The QC rule selects on the predictor of interest.** Dropping a site because “stable-forest” NDVI differs by 0.15 can remove genuine widespread degradation and preferentially retain radiometrically quiet sites.  
    Fix: Base rejection on independent sensor-quality variables—clear-observation count, SCL cloud/shadow fraction, nodata, and acquisition geometry—and treat anomalous NDVI as a flagged sensitivity, not an exclusion rule.
 
-9. **The current composite pipeline does not mask clouds per pixel.** It filters tile metadata and takes a temporal median ([download_sites.py](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/deforestation/download_sites.py:41>)); the diagnostics count clouds as valid and use a scene-relative brightness heuristic ([diagnose_composites.py](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/deforestation/diagnose_composites.py:29>)). Copernicus documentation treats `maxCloudCoverage` as a tile-level filter and recommends SCL-based pixel masking for cloud, cirrus, and shadow. ([Copernicus cloud-mask example](https://documentation.dataspace.copernicus.eu/notebook-samples/openeo/NDVI_Timeseries.html))  
+9. **The current composite pipeline does not mask clouds per pixel.** It filters tile metadata and takes a temporal median ([download_sites.py](../../deforestation/download_sites.py#L41)); the diagnostics count clouds as valid and use a scene-relative brightness heuristic ([diagnose_composites.py](../../deforestation/diagnose_composites.py#L29)). Copernicus documentation treats `maxCloudCoverage` as a tile-level filter and recommends SCL-based pixel masking for cloud, cirrus, and shadow. ([Copernicus cloud-mask example](https://documentation.dataspace.copernicus.eu/notebook-samples/openeo/NDVI_Timeseries.html))  
    Fix: Mask and dilate SCL cloud, cirrus, shadow, snow, defective, and nodata pixels before compositing, and retain per-pixel clear-observation counts.
 
 10. **The acquisition-risk statement identifies the wrong thin year.** Sentinel-2A was the only spacecraft throughout 2016; Sentinel-2B began acquisitions in March 2017, so 2016 is at least as problematic as 2017. ([Copernicus Sentinel-2B record](https://sentinels.copernicus.eu/-/second-colour-vision-satellite-for-copernicus-launched))  
@@ -60,7 +60,7 @@ The plan is not sound enough to implement as written. The core ablation cannot i
 11. **“June–September dry season” is not a uniform phenological regime across Amazon, equatorial peatland, Congo rainforest, and deciduous dry forest.** Different acquisition dates and observation counts can manufacture annual trends even within the same four-month window.  
     Fix: Define a site-specific climatological compositing season before examining outcomes and record median acquisition date, count, solar geometry, and within-composite dispersion for every year.
 
-12. **Cross-year co-registration is unspecified.** The existing NDVI code reads the second raster while discarding its transform and CRS, then assumes matching array indices ([ndvi_baseline.py](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/deforestation/ndvi_baseline.py:61>)); that is unsafe for five-year cell trajectories.  
+12. **Cross-year co-registration is unspecified.** The existing NDVI code reads the second raster while discarding its transform and CRS, then assumes matching array indices ([ndvi_baseline.py](../../deforestation/ndvi_baseline.py#L61)); that is unsafe for five-year cell trajectories.  
     Fix: Create one master 10 m grid per site, warp every annual composite onto it, and assert identical CRS, transform, dimensions, and pixel alignment before feature extraction.
 
 13. **Hansen loss is not equivalent to deforestation.** GFC reports gross stand-replacement tree-cover loss and its `treecover2000` band includes all vegetation taller than five metres, including plantations; fire, harvest, and natural disturbance can therefore be positives. ([Hansen GFC documentation](https://developers.google.com/earth-engine/datasets/catalog/UMD_hansen_global_forest_change_2024_v1_12))  
@@ -78,22 +78,22 @@ The plan is not sound enough to implement as written. The core ablation cannot i
 17. **Several required edge cases have no definition.** Empty stable-reference sets, no prior-loss cell, zero-variance skew, nodata-heavy cells, tied year-of-minimum, and held-out sites with zero positives make features or AP/lift undefined.  
     Fix: Prespecify minimum sample counts, missing-value encodings, distance caps, tie rules, positive-count requirements, and fail/report behavior for every such case.
 
-18. **Non-overlap does not make cells independent.** Forest loss and prediction errors remain spatially autocorrelated over kilometres, so the proposed i.i.d. bootstrap is invalid despite eliminating pixel overlap ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:136>)).  
+18. **Non-overlap does not make cells independent.** Forest loss and prediction errors remain spatially autocorrelated over kilometres, so the proposed i.i.d. bootstrap is invalid despite eliminating pixel overlap ([PLAN.md](PLAN.md#L136)).  
     Fix: Use a spatial block bootstrap with block size chosen from an empirical residual-correlation range and distinguish within-site map uncertainty from across-site generalization uncertainty.
 
-19. **LOSO at eight purposively selected boxes supports only an eight-box case study.** Most folds still train on another site from the same biome, the boxes were confirmed using GFW ([sites.py](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/deforestation/sites.py:5>)), and dropping to six makes inference still weaker.  
+19. **LOSO at eight purposively selected boxes supports only an eight-box case study.** Most folds still train on another site from the same biome, the boxes were confirmed using GFW ([sites.py](../../deforestation/sites.py#L5)), and dropping to six makes inference still weaker.  
     Fix: Describe results as out-of-site performance on these boxes, add descriptive leave-one-biome-out results, and expand using a pre-2021 sampling frame before making biome- or frontier-level claims.
 
-20. **The “never-seen future” and preregistration language is false.** The prior study already analyzed 2024 imagery and 2016–2024 Hansen outcomes at the same sites ([results_summary.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/paper/results_summary.md:134>)).  
+20. **The “never-seen future” and preregistration language is false.** The prior study already analyzed 2024 imagery and 2016–2024 Hansen outcomes at the same sites ([results_summary.md](../../paper/results_summary.md#L134)).  
     Fix: Call this a retrospective temporal holdout, document all outcome-informed design choices, and use genuinely untouched sites for confirmatory evaluation.
 
-21. **The tuning argument is statistically wrong.** Hyperparameter tuning inside an inner site-group CV using only the seven training sites does not leak; arbitrary fixed GBM settings can instead create a false null, and model capacity alone cannot prove signal absence ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:128>)).  
+21. **The tuning argument is statistically wrong.** Hyperparameter tuning inside an inner site-group CV using only the seven training sites does not leak; arbitrary fixed GBM settings can instead create a false null, and model capacity alone cannot prove signal absence ([PLAN.md](PLAN.md#L128)).  
     Fix: Use regularized logistic regression as the simple primary model and an identically budgeted nested site-level tuning procedure for GBM as sensitivity.
 
 22. **AP/lift and “probability” reporting are mishandled.** Lift remains unstable at tiny prevalence, is undefined at zero prevalence, and balanced class weights generally produce uncalibrated scores; a universal 0.02 AP threshold has no constant operational meaning.  
     Fix: Prespecify zero-positive handling, report paired within-site AP deltas plus precision/recall at a fixed alert budget, and calibrate predictions in inner group CV or call them risk scores.
 
-23. **Permutation importance does not solve correlated-feature attribution.** Marginally permuting one correlated percentile or contagion feature can assign importance arbitrarily, while multicollinear logistic coefficients are not readable “drivers” ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:142>)).  
+23. **Permutation importance does not solve correlated-feature attribution.** Marginally permuting one correlated percentile or contagion feature can assign importance arbitrarily, while multicollinear logistic coefficients are not readable “drivers” ([PLAN.md](PLAN.md#L142)).  
     Fix: Use grouped or conditional spatial permutation by feature family and report coefficient stability across folds as associations, not causal drivers.
 
 24. **The negative claim would exceed the measured feature space.** Five annual RGB/NIR NDVI summaries omit SWIR moisture/burn information, red-edge structure, and sub-annual dynamics, so a null cannot establish that “satellite condition history” is unhelpful generally.  
@@ -153,7 +153,7 @@ The revision addresses nearly all major prior findings. The two partial acceptan
 
 A few material issues remain.
 
-1. **The normalization interpretation is internally contradictory.** The plan acknowledges normalization can remove real degradation, but then says a result flip proves radiometric artifact ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:121>)); either normalization or non-normalization could be wrong.  
+1. **The normalization interpretation is internally contradictory.** The plan acknowledges normalization can remove real degradation, but then says a result flip proves radiometric artifact ([PLAN.md](PLAN.md#L121)); either normalization or non-normalization could be wrong.  
    Fix: Prespecify a three-way rule—consistent results support the conclusion, discordant results are inconclusive, and neither version is selected post hoc as the headline.
 
 2. **No primary preprocessing analysis is designated.** “With and without normalization” produces two candidate primary results, leaving room to choose the more appealing one.  
@@ -162,16 +162,16 @@ A few material issues remain.
 3. **The normalization algorithm remains underspecified.** It does not name the reference year/composite, regression direction, robust estimator, minimum reference count, coefficient bounds, or fallback when the reference population is empty.  
    Fix: Lock a complete transformation formula and deterministic failure/fallback rule before downloading or inspecting trajectories.
 
-4. **The supposedly fixed QC gate has no numerical thresholds.** Clear-observation, cloud/shadow, nodata, and solar-geometry cutoffs—and the site-specific seasonal windows—remain undecided ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:73>), [PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:82>)). These decisions determine which sites survive.  
+4. **The supposedly fixed QC gate has no numerical thresholds.** Clear-observation, cloud/shadow, nodata, and solar-geometry cutoffs—and the site-specific seasonal windows—remain undecided ([PLAN.md](PLAN.md#L73), [PLAN.md](PLAN.md#L82)). These decisions determine which sites survive.  
    Fix: Add a table of exact seasonal dates and numerical QC thresholds before running acquisition or QC.
 
-5. **The future-loss numerator is not explicitly restricted to the denominator’s forest mask.** GFC can record loss where `treecover2000 < 30`, so `loss(2021..2024) / forest_2020_area` could include numerator pixels excluded from the denominator and can theoretically exceed one ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:101>)).  
+5. **The future-loss numerator is not explicitly restricted to the denominator’s forest mask.** GFC can record loss where `treecover2000 < 30`, so `loss(2021..2024) / forest_2020_area` could include numerator pixels excluded from the denominator and can theoretically exceed one ([PLAN.md](PLAN.md#L101)).  
    Fix: Define the numerator as `treecover2000≥30 AND lossyear∈[21,24] AND datamask=valid`, using exactly the same eligible-pixel universe as the denominator.
 
 6. **“Forest at 2020” is still too strong a name.** The mask is actually “year-2000 tree cover with no GFC-recorded loss through 2020”; it omits regrowth and inherits GFC false negatives.  
    Fix: Rename it `GFC_eligible_forest_2020` or “GFC baseline-tree-cover risk set” and state that it is not an independent 2020 forest map.
 
-7. **Cross-resolution resampling is unspecified.** B11/B12 and SCL are natively 20 m, Sentinel reflectance is being placed on a 10 m grid, and categorical Hansen `lossyear` must not be interpolated like reflectance ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:90>)).  
+7. **Cross-resolution resampling is unspecified.** B11/B12 and SCL are natively 20 m, Sentinel reflectance is being placed on a 10 m grid, and categorical Hansen `lossyear` must not be interpolated like reflectance ([PLAN.md](PLAN.md#L90)).  
    Fix: Prespecify bilinear/area resampling for reflectance and nearest-neighbor or area-overlap aggregation for SCL, observation counts, forest masks, and `lossyear`, while describing SWIR’s effective resolution as 20 m.
 
 8. **The spatial bootstrap needs a reproducible algorithm, not “chosen from the correlogram.”** That leaves block size selectable after seeing residual structure and does not state how zero-positive resamples are handled.  
@@ -180,10 +180,10 @@ A few material issues remain.
 9. **Training and inner-CV weighting are undefined.** Pooled cell loss will give sites with more eligible cells greater influence even though the inferential unit and headline aggregation treat sites equally.  
    Fix: State whether the target is a random cell or a random site; for the current site-level estimand, give each training site equal total weight and tune on mean held-site AP.
 
-10. **The alert-budget interpretation uses the wrong horizon and unit.** Predictions cover cumulative 2021–2024 loss, not “next year,” and cell-level recall is not necessarily the share of clearing area captured ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:169>)).  
+10. **The alert-budget interpretation uses the wrong horizon and unit.** Predictions cover cumulative 2021–2024 loss, not “next year,” and cell-level recall is not necessarily the share of clearing area captured ([PLAN.md](PLAN.md#L169)).  
     Fix: Say “four-year positive cells captured,” or additionally calculate area-weighted capture using the number of future-loss pixels.
 
-11. **The manual audit still needs a sampling protocol.** “Stratified random” does not define strata, allocation, weighting, imagery dates/source, or whether interpretation is blinded to model predictions ([PLAN.md](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/PLAN.md:190>)).  
+11. **The manual audit still needs a sampling protocol.** “Stratified random” does not define strata, allocation, weighting, imagery dates/source, or whether interpretation is blinded to model predictions ([PLAN.md](PLAN.md#L190)).  
     Fix: Stratify by site and GFC loss fraction, retain inclusion probabilities for weighted estimates, require before/after imagery, and blind interpretation to risk scores.
 
 12. **The sub-annual statement remains unjustifiably categorical.** Fixed monthly windows can be radiometrically compared with appropriate masking and normalization; they are merely outside this study’s chosen scope.  
@@ -441,10 +441,10 @@ Reviewer: codex-cli 0.144.3, model gpt-5.6-sol (config default, reasoning effort
 
 Not approvable yet. The frozen L4 null is mechanically reachable, but the amendment still permits false confirmation through predictor-dependent attrition and an under-specified patch gate.
 
-1. **The temporal firewall is not structural during final QC.** The amendment promises “no label contact,” but [`prepare_site`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/prepare.py:211>) reads full `lossyear`, builds 2021–2024 labels, and evaluates `loss >= 21` before deciding QC at line 320; even though the support expression is mathematically label-invariant, replacement decisions occur in a process already exposed to outcomes.  
+1. **The temporal firewall is not structural during final QC.** The amendment promises “no label contact,” but [`prepare_site`](../../risk/prepare.py#L211) reads full `lossyear`, builds 2021–2024 labels, and evaluates `loss >= 21` before deciding QC at line 320; even though the support expression is mathematically label-invariant, replacement decisions occur in a process already exposed to outcomes.  
 Fix: Complete and hash all QC/replacement decisions in a separate process accepting only ≤2020 masks and imagery, then attach 2021–2024 labels after the cohort is frozen.
 
-2. **The PIF distance calculation does not establish distance from “any” loss pixel.** [`build_pif_mask`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/normalization.py:39>) runs the distance transform only over the downloaded master extent, so actual loss just outside an edge is unknown; this can inflate edge PIF counts and invalidate both the census and patch search.  
+2. **The PIF distance calculation does not establish distance from “any” loss pixel.** [`build_pif_mask`](../../risk/normalization.py#L39) runs the distance transform only over the downloaded master extent, so actual loss just outside an edge is unknown; this can inflate edge PIF counts and invalidate both the census and patch search.  
 Fix: Read a ≥1,920 m plus one-pixel Hansen halo around every counted extent, calculate distance in a metric CRS, and crop only after the global-distance test.
 
 3. **The “outcome-identical accelerator” is not guaranteed geometrically identical.** Full preparation obtains Hansen bounds from the backend-produced raster, while a no-download screen knows only the theoretical buffered box; boundary rounding can change counts near 5,000.  
@@ -468,7 +468,7 @@ Fix: Build validation only after full L2, use every final actual PIF-passing sit
 9. **The patch placement rule is not executable as written.** “Search outward,” “first 0.1° window,” and “~the median distance” do not define a lattice, metric, target tolerance, dateline behavior, or what happens when the Hansen-first patch later fails clear-observation PIF QC.  
 Fix: Lock a globally anchored lattice, geodesic ranking, exact target-distance rule, non-overlap constraints, and deterministic continuation after full patch QC failure, then hash the ordered patch ledger before labels are accessible.
 
-10. **Sharing a relative orbit does not provide the claimed same-scene control.** The current composite graph loads all qualifying acquisitions without an orbit filter ([`download_timeseries.py`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/download_timeseries.py:68>)); the same relative orbit recurs on different dates, atmospheres, and possibly mixed-orbit composites.  
+10. **Sharing a relative orbit does not provide the claimed same-scene control.** The current composite graph loads all qualifying acquisitions without an orbit filter ([`download_timeseries.py`](../../risk/download_timeseries.py#L68)); the same relative orbit recurs on different dates, atmospheres, and possibly mixed-orbit composites.  
 Fix: Require identical product IDs/acquisition dates and a common valid-observation set for target and patch, or drop all “same-scene atmosphere” validity claims and abandon the inferential gate.
 
 11. **Nearest-patch validation can be circular.** Nothing prevents the validation patch from overlapping the buffered site or being a subset of the “true in-box PIF,” which would make agreement nearly tautological.  
@@ -486,7 +486,7 @@ Fix: Calibrate margins outcome-blind from independent repeat/reference measureme
 15. **Gate failure is handled by suppressing evidence.** “Numbers are not reported” can hide the magnitude, direction, and site concentration of patch failure.  
 Fix: Always publish every validation diagnostic and attempted-site failure; when the gate fails, report saturated effects as unestimated rather than withholding the failed measurements.
 
-16. **QC-failed tables can currently enter modeling.** [`prepare_site`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/prepare.py:346>) writes cell tables even when `site_qc.passed` is false, and [`models.py`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/models.py:279>) accepts a CSV without checking a frozen QC manifest.  
+16. **QC-failed tables can currently enter modeling.** [`prepare_site`](../../risk/prepare.py#L346) writes cell tables even when `site_qc.passed` is false, and [`models.py`](../../risk/models.py#L279) accepts a CSV without checking a frozen QC manifest.  
 Fix: Emit model-consumable tables only after QC passes and make model entry verify site IDs against the hashed final-cohort manifest.
 
 17. **The new screening evidence and execution trail are insufficiently reproducible.** The amendment requires logging but does not lock the census code, input hashes, geometry, retained-set state, actual-vs-upper-bound PIF counts, or an end-to-end `prepare_site` test after discovering that the path had never run.  
@@ -546,7 +546,7 @@ The new primary is not yet safe from false confirmation.
 1. **A prespecified drift falsification test is mandatory.** Fixed seasons and L2A surface reflectance reduce drift but cannot show that band-specific atmospheric or sensor shifts did not manufacture `d_*`; the existing acquisition variables are proxies, not radiometric controls.  
 Fix: Before labels are attached, hash a drift protocol using ≤2020 stable negative-control pixels, actual platform/orbit/product metadata, and equivalence margins derived from within-season repeatability; a failed drift test must bar a positive headline.
 
-2. **The acquisition-covariate robustness arm is too weak as implemented.** [`prepare.py`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/prepare.py:368>) repeats each site-year metadata scalar across every cell, so it cannot represent spatially varying aerosol/path-radiance artifacts; moreover, roughly twelve metadata fields are learned from only eleven training sites in frame LOSO.  
+2. **The acquisition-covariate robustness arm is too weak as implemented.** [`prepare.py`](../../risk/prepare.py#L368) repeats each site-year metadata scalar across every cell, so it cannot represent spatially varying aerosol/path-radiance artifacts; moreover, roughly twelve metadata fields are learned from only eleven training sites in frame LOSO.  
 Fix: Estimate site-year common-mode band/index shifts directly from label-blind control pixels and test raw versus common-mode-adjusted `d_*`, rather than relying on metadata columns added to the prediction model.
 
 3. **Current L4 concordance does not isolate normalization.** The proposed comparison is unnormalized/tailmass-free versus normalized/tailmass-included, potentially trained on different sites; any disagreement can be caused by tailmass, cohort composition, or normalization.  
@@ -558,7 +558,7 @@ Fix: Treat matched concordance as supporting evidence only; require the label-bl
 5. **The revised headline decision rule is undefined.** Frozen L4 requires both normalized and unnormalized CIs to agree, while the amendment makes normalization secondary and possibly unavailable; “report disagreement” does not say what headline follows an unnormalized positive, normalized null, or absent normalized arm.  
 Fix: Append a complete decision table in which an unnormalized positive becomes “HISTORY ADDS VALUE” only if the drift gate passes and matched concordance does not contradict it; otherwise it is `INCONCLUSIVE`.
 
-6. **Dropping tailmass can weaken only the static baseline and thereby favor D.** `tailmass` is exclusively a `c_*` feature ([`features.py`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/features.py:77>)); no `d_*` feature is removed, so the amendment’s “C/D signal” wording is wrong and a less complete C baseline can inflate D’s incremental AP. Existing quantiles may make it redundant, but that cannot be assumed.  
+6. **Dropping tailmass can weaken only the static baseline and thereby favor D.** `tailmass` is exclusively a `c_*` feature ([`features.py`](../../risk/features.py#L77)); no `d_*` feature is removed, so the amendment’s “C/D signal” wording is wrong and a less complete C baseline can inflate D’s incremental AP. Existing quantiles may make it redundant, but that cannot be assumed.  
 Fix: Scope the primary claim to “history beyond the prespecified tailmass-free snapshot,” and require a full-C versus tailmass-free comparison on the PIF overlap; positivity appearing only after tailmass removal must be inconclusive.
 
 7. **The primary cohort is internally contradictory.** Section B says the PIF-free cohort is potentially all 19 sites, while section K retires pooling and elevates the 12-site frame; it is therefore unclear which sites define the primary CI.  
@@ -630,10 +630,10 @@ Fix: Define the control mask entirely from independent ≤2020 categorical/histo
 2. **Control feasibility at saturated sites remains unknown.** Raw pixel count is insufficient because adjacent 10 m pixels are not independent; Rondônia might contain thousands of nominal controls but only a few effective spatial blocks—or none representing the relevant forest atmosphere.  
 Fix: Before approval, run a label-blind census over every prospective primary site and report control pixels, connected components, spatial blocks, land-cover classes, and clear observations against a prespecified effective-support floor.
 
-3. **The insufficient-control rule contradicts the risks section.** [D2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/AMENDMENT-4-PLAN.md:144>) and F2 make any site failure bar the global positive headline, while line 261 says those sites become inconclusive and the primary “narrows,” implying site exclusion. Excluding them would recreate saturation-driven attrition and change the estimand.  
+3. **The insufficient-control rule contradicts the risks section.** [D2](AMENDMENT-4-PLAN.md#L144) and F2 make any site failure bar the global positive headline, while line 261 says those sites become inconclusive and the primary “narrows,” implying site exclusion. Excluding them would recreate saturation-driven attrition and change the estimand.  
 Fix: State explicitly that D2 never excludes or replaces a site: all frozen sites remain in the primary estimate, but any site lacking adequate controls makes the overall headline `INCONCLUSIVE`.
 
-4. **The gate cannot yet be computed from the stored artifacts as described.** Current downloads retain annual medians, temporal dispersion, clear counts, and median solar zenith—not per-acquisition reflectance or per-pixel platform/orbit membership ([`download_timeseries.py`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/download_timeseries.py:99>)); genuine within-season repeatability and platform-specific shifts may therefore require split composites or new downloads.  
+4. **The gate cannot yet be computed from the stored artifacts as described.** Current downloads retain annual medians, temporal dispersion, clear counts, and median solar zenith—not per-acquisition reflectance or per-pixel platform/orbit membership ([`download_timeseries.py`](../../risk/download_timeseries.py#L99)); genuine within-season repeatability and platform-specific shifts may therefore require split composites or new downloads.  
 Fix: Specify exactly how repeatability and platform/orbit effects are estimable from existing files, or add label-blind S2A/S2B and split-half composite downloads to sequencing and cost.
 
 5. **A common-mode scalar does not test the most dangerous D features.** Spatially varying aerosol or BRDF effects can fabricate `d_*_slope_std`, distort `p10`, and affect indices nonlinearly even when the site-wide median shift is zero.  
@@ -722,7 +722,7 @@ Fix: Lock an explicit spatial estimator, interpolation/extrapolation rule, maxim
 4. **There is no rule for combining the two control classes.** “Fail on disagreement” prevents selecting the favorable class only when they disagree; when they agree within the margin, the plan still does not say whether to use vegetation, water, their mean, or both adjusted pipelines.  
 Fix: Construct separate vegetation-adjusted and water-adjusted pipelines and require the raw conclusion to survive both, avoiding any selectable combination rule.
 
-5. **Stored dispersion is not clean repeatability.** [`dispersion`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/download_timeseries.py:100>) is the temporal SD of observations across a four-month season; it mixes phenology, atmosphere, platform differences, and real surface change and is not the sampling distribution of the annual median. A pooled margin derived directly from it may be overly wide and let drift pass.  
+5. **Stored dispersion is not clean repeatability.** [`dispersion`](../../risk/download_timeseries.py#L100) is the temporal SD of observations across a four-month season; it mixes phenology, atmosphere, platform differences, and real surface change and is not the sampling distribution of the annual median. A pooled margin derived directly from it may be overly wide and let drift pass.  
 Fix: Validate a prespecified conversion from dispersion and clear-count to median-composite uncertainty against split-half composites, or obtain split-half products for all sites rather than only platform-mix triggers.
 
 6. **`product_ids` do not identify actual pixel contributors.** Provenance lists every qualifying product intersecting the bounding box, while SCL masking determines contributions separately at each pixel; equal catalogue-level S2A/S2B counts can hide a strongly changing platform mix over the control or analysis support.  

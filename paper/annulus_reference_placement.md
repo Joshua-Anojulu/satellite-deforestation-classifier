@@ -106,4 +106,4 @@ Every figure is label-blind (≤2020 inputs), Hansen-only or catalogue-metadata-
 imagery download. Scripts: `risk/census/ingranule_annulus_census.py` (availability by annulus),
 `risk/census/annulus_granule_check.py` (acquisition-sharing via the CDSE OData catalogue),
 `risk/census/verify_composites.py` (decode-based integrity). The full design/argument history,
-including the retracted line of reasoning and its adversarial review, is in `PLAN-REVIEW-LOG.md`.
+including the retracted line of reasoning and its adversarial review, is in `docs/notes/PLAN-REVIEW-LOG.md`.

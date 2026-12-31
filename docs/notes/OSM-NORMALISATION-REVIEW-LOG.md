@@ -70,39 +70,39 @@ The environment claims are partly confirmed: `osgeo`, `ogr2ogr`, and `ogrinfo` a
 
 ## Findings
 
-1. **Critical: `lines` silently omits highway-tagged ways.** In `haiti-and-domrep-200101`, 156 standalone ways with tags including `service`, `footway`, and `pedestrian` were routed to `multipolygons`; GDAL explicitly separates non-area ways from area ways, so [the claim that all ways are lines](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:36>) is invalid. [GDAL OSM documentation](https://gdal.org/en/stable/drivers/vector/osm.html)
+1. **Critical: `lines` silently omits highway-tagged ways.** In `haiti-and-domrep-200101`, 156 standalone ways with tags including `service`, `footway`, and `pedestrian` were routed to `multipolygons`; GDAL explicitly separates non-area ways from area ways, so [the claim that all ways are lines](OSM-NORMALISATION-PLAN.md#L36) is invalid. [GDAL OSM documentation](https://gdal.org/en/stable/drivers/vector/osm.html)
 
    **Fix:** Replace layer-based GDAL extraction with a pinned pyosmium way callback that streams every raw way once, or explicitly consume every way-bearing GDAL layer and accept multiple traversals.
 
-2. **Critical: one-pass bounded-memory parsing is not executable as specified.** Standard pyogrio reads materialize records in bulk; its streaming path is `open_arrow`, but neither `pyarrow` nor another Arrow consumer is installed or included in [the proposed dependency list](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:129>). [Pyogrio documentation](https://github.com/geopandas/pyogrio/blob/main/docs/source/about.md)
+2. **Critical: one-pass bounded-memory parsing is not executable as specified.** Standard pyogrio reads materialize records in bulk; its streaming path is `open_arrow`, but neither `pyarrow` nor another Arrow consumer is installed or included in [the proposed dependency list](OSM-NORMALISATION-PLAN.md#L129). [Pyogrio documentation](https://github.com/geopandas/pyogrio/blob/main/docs/source/about.md)
 
    **Fix:** Freeze the exact streaming API and pin its consumer, or use pyosmium’s documented streaming `way` handler, which also removes GDAL layer-routing ambiguity. [Pyosmium documentation](https://docs.osmcode.org/pyosmium/latest/reference/Handler-Processing/)
 
-3. **Critical: the timestamp provenance assertion rejects valid inputs.** Full reads of `haiti-and-domrep-200101` and `norte-200101` produced maxima of `2020-01-01 19:19:02` and `2020-01-01 19:22:51`, contradicting [the required `< 2020-01-01` predicate](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:58>); moreover, maximum feature edit time is only a lower bound on dataset recency and cannot certify a snapshot.
+3. **Critical: the timestamp provenance assertion rejects valid inputs.** Full reads of `haiti-and-domrep-200101` and `norte-200101` produced maxima of `2020-01-01 19:19:02` and `2020-01-01 19:22:51`, contradicting [the required `< 2020-01-01` predicate](OSM-NORMALISATION-PLAN.md#L58); moreover, maximum feature edit time is only a lower bound on dataset recency and cannot certify a snapshot.
 
    **Fix:** Parse and record the PBF header’s replication/content timestamp, require it and every feature timestamp to be no later than the issue date, and stop claiming that feature maxima authenticate the named archive date.
 
-4. **Critical: the published cache cannot be both per-region and deduplicated across regions.** The plan promises [36 `(origin, region)` files](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:69>) while deduplication groups records across regions; either the merged way remains in multiple files or one region becomes an arbitrary owner, and the singular `source region` loses provenance.
+4. **Critical: the published cache cannot be both per-region and deduplicated across regions.** The plan promises [36 `(origin, region)` files](OSM-NORMALISATION-PLAN.md#L69) while deduplication groups records across regions; either the merged way remains in multiple files or one region becomes an arbitrary owner, and the singular `source region` loses provenance.
 
    **Fix:** Treat the 36 files as parse checkpoints only, then publish three origin-level datasets partitioned by stable ID bucket with a sorted `source_regions[]` field.
 
-5. **Critical: lineage is undefined before Plan B sees it.** “No acceptable candidate” already requires an acceptance rule, yet [no threshold exists](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:95>); candidate search radius, CRS, buffering tolerance, pair cardinality, and split/merge aggregation are also unspecified, while exact intersections of slightly shifted linework will often have zero length.
+5. **Critical: lineage is undefined before Plan B sees it.** “No acceptable candidate” already requires an acceptance rule, yet [no threshold exists](OSM-NORMALISATION-PLAN.md#L95); candidate search radius, CRS, buffering tolerance, pair cardinality, and split/merge aggregation are also unspecified, while exact intersections of slightly shifted linework will often have zero length.
 
    **Fix:** Freeze a deliberately high-recall metric candidate-generation contract in Plan A and emit the complete many-to-many candidate graph with pairwise and aggregate coverage metrics; let Plan B choose only the classification cutoff.
 
-6. **High: version-conflict halting is an unresolved entry condition, not a complete policy.** It is not a guaranteed stall—871 overlapping Argentina/Bolivia IDs for 2020 had zero conflicts—but same filename dates do not prove identical regional cutoffs, and [the plan admits a legitimate conflict would block indefinitely](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:156>).
+6. **High: version-conflict halting is an unresolved entry condition, not a complete policy.** It is not a guaranteed stall—871 overlapping Argentina/Bolivia IDs for 2020 had zero conflicts—but same filename dates do not prove identical regional cutoffs, and [the plan admits a legitimate conflict would block indefinitely](OSM-NORMALISATION-PLAN.md#L156).
 
    **Fix:** Preflight every actual overlap before implementation; if any conflict exists, acquire one common-parent extract for that overlap component or revise the source contract before building the cache.
 
-7. **High: generic geometric union is neither exact nor well-defined for an OSM way.** The first 20 inspected Argentina/Bolivia duplicates were identical full ways, not clipped fragments as [the plan assumes](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:76>); union can node intersections, lose vertex order, or return disconnected `MultiLineString`s, and no rule covers identical, subset, overlapping, or three-region cases.
+7. **High: generic geometric union is neither exact nor well-defined for an OSM way.** The first 20 inspected Argentina/Bolivia duplicates were identical full ways, not clipped fragments as [the plan assumes](OSM-NORMALISATION-PLAN.md#L76); union can node intersections, lose vertex order, or return disconnected `MultiLineString`s, and no rule covers identical, subset, overlapping, or three-region cases.
 
    **Fix:** Retain raw node-reference order, deduplicate identical copies directly, merge only proven endpoint-contiguous fragments, and fail/report every other geometry relationship instead of applying unconditional union.
 
-8. **High: same-version attribute conflicts are missing.** The absorbed round-3 finding required tag conflict handling, but [section 4 checks only version](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:81>); timestamp, highway, access, surface, and lifecycle disagreements could otherwise be silently combined with one geometry.
+8. **High: same-version attribute conflicts are missing.** The absorbed round-3 finding required tag conflict handling, but [section 4 checks only version](OSM-NORMALISATION-PLAN.md#L81); timestamp, highway, access, surface, and lifecycle disagreements could otherwise be silently combined with one geometry.
 
    **Fix:** Require exact equality of timestamp and the canonical full tag map within every same-ID/version group before geometry deduplication.
 
-9. **High: the tag schema is not lossless enough for an unwritten consumer.** Plan B supposedly defines the cross-tab later, yet Plan A selects a few attributes and promises [that neither successor will reparse](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:22>); “any lifecycle prefix” is not a concrete schema, and lifecycle-only ways may lack a plain `highway` tag.
+9. **High: the tag schema is not lossless enough for an unwritten consumer.** Plan B supposedly defines the cross-tab later, yet Plan A selects a few attributes and promises [that neither successor will reparse](OSM-NORMALISATION-PLAN.md#L22); “any lifecycle prefix” is not a concrete schema, and lifecycle-only ways may lack a plain `highway` tag.
 
    **Fix:** Preserve the complete canonical tag map and explicit element type/node references for every selected way, using convenience columns only as redundant projections.
 
@@ -110,11 +110,11 @@ The environment claims are partly confirmed: `osgeo`, `ogr2ogr`, and `ogrinfo` a
 
    **Fix:** Obtain and pin polygon artifacts demonstrably contemporaneous with each dated PBF, or mark historical source availability unknown rather than certifying it from current polygons.
 
-11. **High: the halo assertion has no input contract.** It can be evaluated before road features exist, but only after the maximum support is frozen; Plan A disclaims feature decisions and never defines “full halo,” while the existing resolver defaults to the unrelated 51-pixel contagion halo in [static_archive.py](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/forecast/static_archive.py:85>).
+11. **High: the halo assertion has no input contract.** It can be evaluated before road features exist, but only after the maximum support is frozen; Plan A disclaims feature decisions and never defines “full halo,” while the existing resolver defaults to the unrelated 51-pixel contagion halo in [static_archive.py](../../forecast/static_archive.py#L85).
 
    **Fix:** Either freeze the inherited geodesic road halo here explicitly, or have Plan A emit each site’s polygon-coverage margin and let Plan C compare it with its eventual support.
 
-12. **High: per-file checkpoints do not guarantee progress under interruption.** A killed parse of the 1.4 GB Indonesia file commits nothing, and [chunked memory handling plus a region-level checkpoint](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:123>) provides no resumable cursor or durable sub-file progress.
+12. **High: per-file checkpoints do not guarantee progress under interruption.** A killed parse of the 1.4 GB Indonesia file commits nothing, and [chunked memory handling plus a region-level checkpoint](OSM-NORMALISATION-PLAN.md#L123) provides no resumable cursor or durable sub-file progress.
 
    **Fix:** Benchmark the largest file against the hard execution window and, if it cannot finish, publish independently validated batch/shard parts through a parser with a real resumable position.
 
@@ -211,23 +211,23 @@ expense.** A bbox read of the 1 GB Indonesia file takes 3.7 minutes and fits the
 
 Material problems remain. The round-1 provenance, layout, polygon, and basic atomicity corrections are substantially better, but the parser/runtime combination is still not executable within the measured window.
 
-1. **Critical: one per-site shard still exceeds the Indonesia execution window.** At 1,433 MB and 0.22 s/MB, each layer scan costs about 315 seconds; the three-layer unit in [§§1–2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:53>) therefore costs roughly 15.8 minutes before materialisation or publication, already beyond the observed 6–11 minutes.
+1. **Critical: one per-site shard still exceeds the Indonesia execution window.** At 1,433 MB and 0.22 s/MB, each layer scan costs about 315 seconds; the three-layer unit in [§§1–2](OSM-NORMALISATION-PLAN.md#L53) therefore costs roughly 15.8 minutes before materialisation or publication, already beyond the observed 6–11 minutes.
 
    **Fix:** Use one direct OSM way-stream pass that dispatches records to every site mask, and make a measured `indonesia-220101` completion below a conservative hard window an entry gate rather than final proof.
 
-2. **Critical: a bbox cannot represent a disjoint site-window union.** The seven Indonesian site boxes have a combined area of about 0.385 deg², but their enclosing bbox is 34.32 deg²—roughly 89× larger—so [the union-bbox fast path](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:66>) may materialize a substantial cross-country corridor; “if it overruns” is not a usable trigger because the process is killed before recording the decision.
+2. **Critical: a bbox cannot represent a disjoint site-window union.** The seven Indonesian site boxes have a combined area of about 0.385 deg², but their enclosing bbox is 34.32 deg²—roughly 89× larger—so [the union-bbox fast path](OSM-NORMALISATION-PLAN.md#L66) may materialize a substantial cross-country corridor; “if it overruns” is not a usable trigger because the process is killed before recording the decision.
 
    **Fix:** Freeze the shard plan before parsing from measured estimates and use the exact union of disjoint window masks, never their rectangular envelope.
 
-3. **Critical: pyogrio cannot supply the node-reference proof required by deduplication.** Its actual schemas expose reconstructed geometry plus `osm_id`/`osm_way_id`, not raw way-node sequences; `other_relations` contains relation `GeometryCollection`s rather than ways, so [§4.4](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:97>) is impossible through `open_arrow` regardless of whether `pyarrow` is pinned.
+3. **Critical: pyogrio cannot supply the node-reference proof required by deduplication.** Its actual schemas expose reconstructed geometry plus `osm_id`/`osm_way_id`, not raw way-node sequences; `other_relations` contains relation `GeometryCollection`s rather than ways, so [§4.4](OSM-NORMALISATION-PLAN.md#L97) is impossible through `open_arrow` regardless of whether `pyarrow` is pinned.
 
    **Fix:** Pin a direct PBF parser such as pyosmium, process only raw ways in one stream with node locations/references, and handle relations under a separate explicit contract if they are wanted.
 
-4. **Critical: “site window” has no completeness boundary.** Plan A promises that Plan C will not reparse, but [§9 deliberately defines no support radius](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:149>); unbuffered site reads omit roads needed near feature edges and omit lineage candidates up to 250 m outside the window.
+4. **Critical: “site window” has no completeness boundary.** Plan A promises that Plan C will not reparse, but [§9 deliberately defines no support radius](OSM-NORMALISATION-PLAN.md#L149); unbuffered site reads omit roads needed near feature edges and omit lineage candidates up to 250 m outside the window.
 
    **Fix:** Freeze a conservative extraction guard covering at least candidate radius plus tolerance and the maximum downstream road support, or reverse Plan A/Plan C sequencing so Plan C supplies that contract first.
 
-5. **High: the supposedly lossless cache still filters out lifecycle-only roads.** The non-null `highway` predicate in [§1](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:55>) excludes `disused:highway`, `proposed:highway`, and similar ways before their full tag maps can be preserved; the plan itself acknowledges this unresolved failure at line 198.
+5. **High: the supposedly lossless cache still filters out lifecycle-only roads.** The non-null `highway` predicate in [§1](OSM-NORMALISATION-PLAN.md#L55) excludes `disused:highway`, `proposed:highway`, and similar ways before their full tag maps can be preserved; the plan itself acknowledges this unresolved failure at line 198.
 
    **Fix:** Freeze the selection predicate as `highway` or any explicitly enumerated lifecycle-highway key, while retaining the full canonical tag map for every match.
 
@@ -239,11 +239,11 @@ Material problems remain. The round-1 provenance, layout, polygon, and basic ato
 
    **Fix:** Preflight every duplicate group’s version, tags, timestamp, node-sequence relationship, and geometry classification before starting cache construction.
 
-8. **High: area highway ways do not fit the line-based lineage schema.** `multipolygons` supplies polygonal highway areas, but [§6](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:115>) defines line lengths, line buffers, and endpoint-oriented relationships without stating whether a plaza’s perimeter, area, or raw ring is the audited object.
+8. **High: area highway ways do not fit the line-based lineage schema.** `multipolygons` supplies polygonal highway areas, but [§6](OSM-NORMALISATION-PLAN.md#L115) defines line lengths, line buffers, and endpoint-oriented relationships without stating whether a plaza’s perimeter, area, or raw ring is the audited object.
 
    **Fix:** Preserve polygon ways as a separate geometry class and freeze dimension-appropriate lineage metrics, leaving any conversion to road centreline semantics to Plan B or Plan C.
 
-9. **High: the candidate-generation parameters still constrain Plan B’s scientific decision.** A 250 m radius censors every possible edge beyond it, while a 10 m buffer fixes which realignments receive overlap; Plan B can lower a cutoff but cannot recover omitted pairs or recompute the claimed distributions from the graph, exactly as [the risk section admits](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:200>).
+9. **High: the candidate-generation parameters still constrain Plan B’s scientific decision.** A 250 m radius censors every possible edge beyond it, while a 10 m buffer fixes which realignments receive overlap; Plan B can lower a cutoff but cannot recover omitted pairs or recompute the claimed distributions from the graph, exactly as [the risk section admits](OSM-NORMALISATION-PLAN.md#L200).
 
    **Fix:** Demonstrate candidate saturation at wider radii and emit raw distances plus overlap metrics at multiple frozen tolerances, or let Plan B own both tolerance and classification cutoff.
 
@@ -255,7 +255,7 @@ Material problems remain. The round-1 provenance, layout, polygon, and basic ato
 
    **Fix:** Emit `no_candidate` for degree-zero nodes and candidate-degree/metric distributions for all others, reserving `resolved` and `unresolved` for Plan B.
 
-12. **High: cache identity omits semantic inputs.** [§10.1](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:158>) hashes code and dependencies but does not name the PBF hash, site-manifest hash, exact window/mask geometry, shard plan, or polygon inputs; output rehashing cannot detect a valid cached artifact built for different site windows.
+12. **High: cache identity omits semantic inputs.** [§10.1](OSM-NORMALISATION-PLAN.md#L158) hashes code and dependencies but does not name the PBF hash, site-manifest hash, exact window/mask geometry, shard plan, or polygon inputs; output rehashing cannot detect a valid cached artifact built for different site windows.
 
    **Fix:** Put every input digest, site/mask specification, shard-plan version, normalization parameters, and stage-specific auxiliary hash into the cache key and completion manifest.
 
@@ -263,11 +263,11 @@ Material problems remain. The round-1 provenance, layout, polygon, and basic ato
 
    **Fix:** Hash dirty content only for the exact parser, configuration, schema, and dependency files that can affect the stage.
 
-14. **High: the manifest is a valid final commit idea but not yet a shard commit protocol.** One global manifest published last safely commits the final stage, but [per-shard checkpoints](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:165>) require their own commit markers or every shard completed before a kill remains an orphan; this also conflicts with the promise of exactly 36 checkpoint Parquets.
+14. **High: the manifest is a valid final commit idea but not yet a shard commit protocol.** One global manifest published last safely commits the final stage, but [per-shard checkpoints](OSM-NORMALISATION-PLAN.md#L165) require their own commit markers or every shard completed before a kill remains an orphan; this also conflicts with the promise of exactly 36 checkpoint Parquets.
 
    **Fix:** Publish a hashed manifest last for every shard, a region manifest referencing all shard parts, and a final stage manifest referencing all region/origin outputs; define the 36 checkpoints as logical manifests rather than single files.
 
-15. **High: cache-key locking does not necessarily protect logical publication.** Two different valid cache keys can run concurrently and race if both publish to the same three origin-level destinations; [§10.4](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:164>) only serializes equal keys.
+15. **High: cache-key locking does not necessarily protect logical publication.** Two different valid cache keys can run concurrently and race if both publish to the same three origin-level destinations; [§10.4](OSM-NORMALISATION-PLAN.md#L164) only serializes equal keys.
 
    **Fix:** Keep every artifact under its content-addressed key and update any shared consumer pointer under a separate logical-dataset publication lock.
 
@@ -359,7 +359,7 @@ reviewer accepted the plan's framing and attacked only its mechanics.
 
 Material problems remain. The human-launched-job reframing is legitimate, but the specified parser cannot currently produce geometry, and the reconciliation, lineage, and publication contracts remain incomplete.
 
-1. **Critical: the frozen pyosmium call cannot enable geometry.** [`FileProcessor(path, osmium.osm.WAY)`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:66>) excludes nodes, so `.with_locations()` raises `RuntimeError`; pyosmium explicitly requires nodes to reach the location cache. [Pyosmium documentation](https://docs.osmcode.org/pyosmium/latest/user_manual/04-Working-with-Filters/)
+1. **Critical: the frozen pyosmium call cannot enable geometry.** [`FileProcessor(path, osmium.osm.WAY)`](OSM-NORMALISATION-PLAN.md#L66) excludes nodes, so `.with_locations()` raises `RuntimeError`; pyosmium explicitly requires nodes to reach the location cache. [Pyosmium documentation](https://docs.osmcode.org/pyosmium/latest/user_manual/04-Working-with-Filters/)
 
    **Fix:** Use `FileProcessor(path, NODE | WAY).with_locations(index).with_filter(EntityFilter(WAY))`, then benchmark that exact pipeline.
 
@@ -367,7 +367,7 @@ Material problems remain. The human-launched-job reframing is legitimate, but th
 
    **Fix:** Require exact ordered node-reference equality for duplicate same-version ways and fail preflight on any mismatch instead of reconstructing sequences.
 
-3. **High: the node-index entry gate has no pass condition.** [`indonesia-220101` completion](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:92>) alone is not a gate: it specifies no wall-clock, peak-RSS, temporary-disk, or projected-corpus ceiling, while the 2.7-hour estimate excludes the required node decoding, index creation, geometry, masking, and output.
+3. **High: the node-index entry gate has no pass condition.** [`indonesia-220101` completion](OSM-NORMALISATION-PLAN.md#L92) alone is not a gate: it specifies no wall-clock, peak-RSS, temporary-disk, or projected-corpus ceiling, while the 2.7-hour estimate excludes the required node decoding, index creation, geometry, masking, and output.
 
    **Fix:** Freeze resource ceilings and benchmark the complete largest-file pipeline under each candidate index backend, authorizing the corpus only when runtime, RSS, disk, and extrapolated total all pass.
 
@@ -375,11 +375,11 @@ Material problems remain. The human-launched-job reframing is legitimate, but th
 
    **Fix:** Create a fresh per-attempt index in a capacity-checked temporary directory, explicitly reject every missing/invalid retained node location, and delete it only after the region commit succeeds.
 
-5. **High: the manifest hierarchy is not yet a crash-consistent commit protocol.** [The stage manifest references regions](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:120>), but does not explicitly bind the three origin datasets, lineage artifacts, schemas, or child-manifest digests; atomic manifest publication, directory durability, validation order, lock order, and atomic pointer replacement are also unspecified.
+5. **High: the manifest hierarchy is not yet a crash-consistent commit protocol.** [The stage manifest references regions](OSM-NORMALISATION-PLAN.md#L120), but does not explicitly bind the three origin datasets, lineage artifacts, schemas, or child-manifest digests; atomic manifest publication, directory durability, validation order, lock order, and atomic pointer replacement are also unspecified.
 
    **Fix:** Define a hash-linked DAG covering every consumer artifact, publish each manifest via same-directory temporary file → fsync → atomic replace → directory flush, then atomically update the pointer only after full DAG revalidation under a fixed lock order.
 
-6. **High: the 1,000 m lineage graph still constrains Plan B.** [“Saturation curve”](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:135>) has no sampled radii, statistic, denominator, or fail/expand rule, and same-ID ways moved beyond the spatial radius can disappear despite having direct identity evidence.
+6. **High: the 1,000 m lineage graph still constrains Plan B.** [“Saturation curve”](OSM-NORMALISATION-PLAN.md#L135) has no sampled radii, statistic, denominator, or fail/expand rule, and same-ID ways moved beyond the spatial radius can disappear despite having direct identity evidence.
 
    **Fix:** Either move candidate generation entirely to Plan B, or include equal-ID edges unconditionally and define a broader superset plus explicit outer-radius saturation criteria that fail closed when unsaturated.
 
@@ -391,7 +391,7 @@ Material problems remain. The human-launched-job reframing is legitimate, but th
 
    **Fix:** Declare the whole input file as the smallest restart boundary and quantify worst-case rework, or introduce a separately committed resumable intermediate with a validated cursor.
 
-9. **Medium: the coverage-margin claim contradicts the historical-polygon caveat.** [Plan A says margins let Plan C verify coverage](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:84>), but current-vintage `.poly` files cannot prove the 2020–2022 extract boundary.
+9. **Medium: the coverage-margin claim contradicts the historical-polygon caveat.** [Plan A says margins let Plan C verify coverage](OSM-NORMALISATION-PLAN.md#L84), but current-vintage `.poly` files cannot prove the 2020–2022 extract boundary.
 
    **Fix:** Separate processing-mask margin from current-polygon margin and keep historical source availability `UNKNOWN` regardless of either value.
 
@@ -539,11 +539,11 @@ created, `git status` unchanged.
 
 Material problems remain. The quantitative parser gate is substantially better, and omitting directory flush is defensible under the plan’s limited durability claim, but several contracts still overclaim their evidence.
 
-1. **Critical: the frozen selection predicate has a measured mismatch.** The review log says the suffix predicate matched 234,593 ways while direct lookup matched 234,570, yet calls them “identical”; until those 23 ways are explained, [§1.2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:115>) is known not to preserve the same population.
+1. **Critical: the frozen selection predicate has a measured mismatch.** The review log says the suffix predicate matched 234,593 ways while direct lookup matched 234,570, yet calls them “identical”; until those 23 ways are explained, [§1.2](OSM-NORMALISATION-PLAN.md#L115) is known not to preserve the same population.
 
    **Fix:** Materialize the 23-way set difference, classify its tag keys, expand the frozen direct-key list as necessary, and require equality against a reference predicate over all 36 extracts.
 
-2. **High: identical node references do not imply identical geometry.** A referenced node can move between regional build cutoffs without changing the containing way’s version, timestamp, tags, or node-reference list; [§4](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:201>) could therefore silently choose between differing coordinate sequences.
+2. **High: identical node references do not imply identical geometry.** A referenced node can move between regional build cutoffs without changing the containing way’s version, timestamp, tags, or node-reference list; [§4](OSM-NORMALISATION-PLAN.md#L201) could therefore silently choose between differing coordinate sequences.
 
    **Fix:** Require exact resolved-coordinate-sequence equality as well as node-reference equality, reporting conflicting node IDs, coordinates, regions, and header timestamps.
 
@@ -555,15 +555,15 @@ Material problems remain. The quantitative parser gate is substantially better, 
 
    **Fix:** Keep the single backend, but preflight node cardinality/ID statistics or enforce the memory ceiling independently for every file and remove the claim that largest compressed size proves the binding memory case.
 
-5. **High: the 0.5% saturation rule is a scientific cutoff and does not prove completeness.** A site dominated by many short-distance edges can pass while rare but important renumbered/split roads lie beyond 2 km; [the criterion](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:297>) observes nothing in the 2–5 km guard and directly determines what Plan B may inspect.
+5. **High: the 0.5% saturation rule is a scientific cutoff and does not prove completeness.** A site dominated by many short-distance edges can pass while rare but important renumbered/split roads lie beyond 2 km; [the criterion](OSM-NORMALISATION-PLAN.md#L297) observes nothing in the 2–5 km guard and directly determines what Plan B may inspect.
 
    **Fix:** Emit unconditional identity edges plus a queryable spatial index and let Plan B choose spatial candidate generation, or emit the complete guard-bounded superset without an edge-count acceptance threshold.
 
-6. **High: the lineage aggregate output is still not fully specified.** Components span three origins, but `A` and `B` in [§6.5](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:318>) are not keyed to an origin pair, aggregate columns are absent from the frozen edge schema, and `component_id`, buffer parameters, Hausdorff variant, and zero-length policy remain undefined.
+6. **High: the lineage aggregate output is still not fully specified.** Components span three origins, but `A` and `B` in [§6.5](OSM-NORMALISATION-PLAN.md#L318) are not keyed to an origin pair, aggregate columns are absent from the frozen edge schema, and `component_id`, buffer parameters, Hausdorff variant, and zero-length policy remain undefined.
 
    **Fix:** Define a separate aggregate table keyed by site, unordered origin pair, canonical component hash, and tolerance, while freezing geometry-operator parameters and degenerate-geometry handling.
 
-7. **High: the Windows protocol handles returned errors, not abrupt termination.** A kill or power loss during `ReplaceFileW` produces no `winerror` for `classify`; restart may find destination, staging, and backup in any documented intermediate arrangement, while the current helper’s `recover()` merely returns prose and [does not call `FlushFileBuffers`](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/forecast/_atomic_publish.py:178>).
+7. **High: the Windows protocol handles returned errors, not abrupt termination.** A kill or power loss during `ReplaceFileW` produces no `winerror` for `classify`; restart may find destination, staging, and backup in any documented intermediate arrangement, while the current helper’s `recover()` merely returns prose and [does not call `FlushFileBuffers`](../../forecast/_atomic_publish.py#L178).
 
    **Fix:** Add an executable startup classifier that validates the three files by digest/identity and deterministically rolls forward or fails closed, and implement a checked `FlushFileBuffers` call before replacement.
 
@@ -571,7 +571,7 @@ Material problems remain. The quantitative parser gate is substantially better, 
 
    **Fix:** Make publication itself require a named local-NTFS root, validate its full ancestor chain and volume type, and use handle-held `LockFileEx` locks released automatically on process death.
 
-9. **Medium: the duplicate preflight evidence is overstated.** [The plan concludes the rule will not halt “this corpus”](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:230>) from 2020 land-border pairs while explicitly admitting that 2021, 2022, and other overlaps remain unchecked.
+9. **Medium: the duplicate preflight evidence is overstated.** [The plan concludes the rule will not halt “this corpus”](OSM-NORMALISATION-PLAN.md#L230) from 2020 land-border pairs while explicitly admitting that 2021, 2022, and other overlaps remain unchecked.
 
    **Fix:** Describe the measurement as evidence for the tested subset only and make the full three-origin overlap preflight an authorization gate rather than later proof.
 
@@ -642,27 +642,27 @@ The cap was reached while the plan was still converging, not because the argumen
 
 Material defects remain.
 
-1. **Critical — “identity edges at any distance” is impossible with 5 km dispatch.** A way moved outside the site window in another origin is discarded before the identity join, so the promised edge cannot exist. The arbitrary-separation test can pass on synthetic inputs while production remains incomplete. [§2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:194>) contradicts [§6.1](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:418>).
+1. **Critical — “identity edges at any distance” is impossible with 5 km dispatch.** A way moved outside the site window in another origin is discarded before the identity join, so the promised edge cannot exist. The arbitrary-separation test can pass on synthetic inputs while production remains incomplete. [§2](OSM-NORMALISATION-PLAN.md#L194) contradicts [§6.1](OSM-NORMALISATION-PLAN.md#L418).
 
    **Fix:** Compute per-site identity closure across all origins—retaining every counterpart of any site-relevant `osm_id` regardless of window intersection, with an `outside_window` flag—before publishing identity edges.
 
-2. **High — Plan B is not actually free to choose any radius.** A spatial index over a finite 5 km window is complete only for a defined anchor domain and radius; candidates beyond the boundary are missing, especially for anchors near that boundary. The plan also admits Plan C could exceed the guard, directly contradicting “neither Plan B nor Plan C can need a discarded road.” [§2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:197>) [§6.2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:422>) [risk](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:534>)
+2. **High — Plan B is not actually free to choose any radius.** A spatial index over a finite 5 km window is complete only for a defined anchor domain and radius; candidates beyond the boundary are missing, especially for anchors near that boundary. The plan also admits Plan C could exceed the guard, directly contradicting “neither Plan B nor Plan C can need a discarded road.” [§2](OSM-NORMALISATION-PLAN.md#L197) [§6.2](OSM-NORMALISATION-PLAN.md#L422) [risk](OSM-NORMALISATION-PLAN.md#L534)
 
    **Fix:** Freeze the anchor domain and emit `max_complete_radius_m` per site; require Plans B/C to stay within it or reopen Plan A, and specify a portable index schema—or let Plan B build its own ephemeral index from GeoParquet.
 
-3. **High — the coordinate preflight is ordered before the data needed to run it.** Resolved coordinates are “already retained” only after the node index and parser have produced region records; obtaining them before the corpus run requires another full node-and-way pass, not the claimed cheap preflight. [§4.3](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:290>) [§4.6](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:324>)
+3. **High — the coordinate preflight is ordered before the data needed to run it.** Resolved coordinates are “already retained” only after the node index and parser have produced region records; obtaining them before the corpus run requires another full node-and-way pass, not the claimed cheap preflight. [§4.3](OSM-NORMALISATION-PLAN.md#L290) [§4.6](OSM-NORMALISATION-PLAN.md#L324)
 
    **Fix:** Authorize region-checkpoint parsing first, run coordinate preflight from all committed region checkpoints, then gate deduplication/origin publication—or explicitly budget a separate full-corpus preflight parse.
 
-4. **High — the NTFS startup classifier is still a requirement, not an executable protocol.** “Recognised intermediate arrangement” has no exhaustive existence/digest/file-identity matrix, no explicit expected old/new identities for root manifests and pointers, no backup-cleanup rule, and no requirement to recover while holding the same locks. Concurrent restarts can therefore race, while a surviving backup can interfere with the next replacement. [§5.2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:375>) [§5.4](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:394>)
+4. **High — the NTFS startup classifier is still a requirement, not an executable protocol.** “Recognised intermediate arrangement” has no exhaustive existence/digest/file-identity matrix, no explicit expected old/new identities for root manifests and pointers, no backup-cleanup rule, and no requirement to recover while holding the same locks. Concurrent restarts can therefore race, while a surviving backup can interfere with the next replacement. [§5.2](OSM-NORMALISATION-PLAN.md#L375) [§5.4](OSM-NORMALISATION-PLAN.md#L394)
 
    **Fix:** Freeze the complete three-path state table and idempotent action for every state, including cleanup, and require classification/recovery under the ordered `LockFileEx` locks with deterministic expected digests.
 
-5. **High — 22.5 minutes is still overstated as worst-case restart cost.** The plan correctly calls it a parser floor and says compressed size does not order runtime or memory, then later calls it measured worst-case production rework and calls Indonesia the binding memory case. That unsupported figure is used to reject resumable intermediates. [§3](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:234>) [§10.1](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:485>) [risk](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:528>)
+5. **High — 22.5 minutes is still overstated as worst-case restart cost.** The plan correctly calls it a parser floor and says compressed size does not order runtime or memory, then later calls it measured worst-case production rework and calls Indonesia the binding memory case. That unsupported figure is used to reject resumable intermediates. [§3](OSM-NORMALISATION-PLAN.md#L234) [§10.1](OSM-NORMALISATION-PLAN.md#L485) [risk](OSM-NORMALISATION-PLAN.md#L528)
 
    **Fix:** Delete both binding-case claims and base the restart decision on the production-path ceiling or measured maximum committed-region duration, revisiting resumability if that bound is unacceptable.
 
-6. **Medium — `historic:highway` is classified too aggressively.** The assertion cannot protect this case because `historic:highway` is deliberately subtracted from the reference predicate. Its use is documented as inconsistent and can denote a previously valid characteristic, so declaring it categorically “not a present or former carriageway” is itself a scientific decision and can irreversibly hide lineage from Plan B. [predicate table](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:157>) [OpenStreetMap lifecycle documentation](https://wiki.openstreetmap.org/wiki/Lifecycle_prefix)
+6. **Medium — `historic:highway` is classified too aggressively.** The assertion cannot protect this case because `historic:highway` is deliberately subtracted from the reference predicate. Its use is documented as inconsistent and can denote a previously valid characteristic, so declaring it categorically “not a present or former carriageway” is itself a scientific decision and can irreversibly hide lineage from Plan B. [predicate table](OSM-NORMALISATION-PLAN.md#L157) [OpenStreetMap lifecycle documentation](https://wiki.openstreetmap.org/wiki/Lifecycle_prefix)
 
    **Fix:** Retain ambiguous `historic:highway` records with their raw tags and limit exclusion to unambiguous negative or metadata namespaces such as `not:` and `source:`.
 
@@ -688,27 +688,27 @@ comparable new surface at a finer grain.
 
 Material defects remain.
 
-1. **Critical — identity closure is still under-keyed.** `S` is only `set[osm_id]`, but lineage and `outside_window` are site-specific. A way may be inside site A and outside site B; pass 2 also marks every retained counterpart `outside_window=true`, including in-window pass-1 duplicates and tag-changed counterparts that remain geometrically inside. The frozen edge schema does not contain the promised endpoint flags. [§2.2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:224>) [§6.1](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:495>) [schema](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:508>)
+1. **Critical — identity closure is still under-keyed.** `S` is only `set[osm_id]`, but lineage and `outside_window` are site-specific. A way may be inside site A and outside site B; pass 2 also marks every retained counterpart `outside_window=true`, including in-window pass-1 duplicates and tag-changed counterparts that remain geometrically inside. The frozen edge schema does not contain the promised endpoint flags. [§2.2](OSM-NORMALISATION-PLAN.md#L224) [§6.1](OSM-NORMALISATION-PLAN.md#L495) [schema](OSM-NORMALISATION-PLAN.md#L508)
 
    **Fix:** Commit a DAG-bound `(site_id, osm_id)` closure table, associate every pass-2 counterpart with those exact sites, store separate `intersects_window`, `selected_by_predicate`, and `closure_only` endpoint flags, and suppress deterministic pass-1 duplicates.
 
-2. **High — `max_complete_radius_m` is not yet a geometric completeness contract.** “Anchor inside the site box” is undefined for a `LineString`: a way merely intersecting the box can extend far outside it, where nearby candidates may lie beyond the mask. The distance metric used to compute the margin is also unspecified relative to Plan B’s projected distance, and closure-only geometries are not explicitly excluded from the spatial index. [§2.3](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:239>) [§6.2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:501>)
+2. **High — `max_complete_radius_m` is not yet a geometric completeness contract.** “Anchor inside the site box” is undefined for a `LineString`: a way merely intersecting the box can extend far outside it, where nearby candidates may lie beyond the mask. The distance metric used to compute the margin is also unspecified relative to Plan B’s projected distance, and closure-only geometries are not explicitly excluded from the spatial index. [§2.3](OSM-NORMALISATION-PLAN.md#L239) [§6.2](OSM-NORMALISATION-PLAN.md#L501)
 
    **Fix:** Define anchors as geometry clipped to the site box, define `max_complete_radius_m = inf distance(site_box, complement(mask))` in the same or a conservatively bounded metric, and require Plan B’s spatial index to exclude closure-only endpoints.
 
-3. **High — the NTFS table is still neither complete nor fully executable.** It omits the ordinary clean state `D=d_old, S=absent, B=absent`; row 6 accepts an unknown backup despite row 8’s fail-closed rule; `publish S` does not name the operation used when `D` is absent; and `d_old == d_new` makes the digest-only rows ambiguous despite the prose mentioning file identity. Retrying publication twice is not itself idempotent—only a reclassify-then-act recovery entrypoint can be. `ReplaceFileW` normally replaces an existing destination, while error 1177 leaves staging and the old file under separate names. [§5.2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:429>) [Microsoft `ReplaceFileW` documentation](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)
+3. **High — the NTFS table is still neither complete nor fully executable.** It omits the ordinary clean state `D=d_old, S=absent, B=absent`; row 6 accepts an unknown backup despite row 8’s fail-closed rule; `publish S` does not name the operation used when `D` is absent; and `d_old == d_new` makes the digest-only rows ambiguous despite the prose mentioning file identity. Retrying publication twice is not itself idempotent—only a reclassify-then-act recovery entrypoint can be. `ReplaceFileW` normally replaces an existing destination, while error 1177 leaves staging and the old file under separate names. [§5.2](OSM-NORMALISATION-PLAN.md#L429) [Microsoft `ReplaceFileW` documentation](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)
 
    **Fix:** Add the clean pre-staging state and equal-digest no-op, express expected file-identity relationships in every row, split row 6 by backup digest, specify its exact atomic rename/placeholder procedure, and test the complete recovery entrypoint twice rather than replaying raw actions.
 
-4. **High — the acceptance proof reverses the predicate decision.** The disposition table now retains `historic:highway`, but the required test still specifies it as excluded; an implementer following the proof would reintroduce the exact irreversible loss round 5 fixed. [table](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:167>) [proof](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:648>)
+4. **High — the acceptance proof reverses the predicate decision.** The disposition table now retains `historic:highway`, but the required test still specifies it as excluded; an implementer following the proof would reintroduce the exact irreversible loss round 5 fixed. [table](OSM-NORMALISATION-PLAN.md#L167) [proof](OSM-NORMALISATION-PLAN.md#L648)
 
    **Fix:** Change the proof to require `historic:highway` retained and limit excluded fixtures to `not:highway` and `source:highway`.
 
-5. **Medium — runtime evidence is still overstated.** The opening says every runtime is measured on the worst case, while 2.26/4.5 hours are extrapolations, pass 2 has never run with the real `S`, and the production path does not exist. The table nevertheless marks the two-pass projection `PASS`, and the stage ordering production-gates only pass 1. [measurements](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:75>) [gate](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:275>) [ordering](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:380>)
+5. **Medium — runtime evidence is still overstated.** The opening says every runtime is measured on the worst case, while 2.26/4.5 hours are extrapolations, pass 2 has never run with the real `S`, and the production path does not exist. The table nevertheless marks the two-pass projection `PASS`, and the stage ordering production-gates only pass 1. [measurements](OSM-NORMALISATION-PLAN.md#L75) [gate](OSM-NORMALISATION-PLAN.md#L275) [ordering](OSM-NORMALISATION-PLAN.md#L380)
 
    **Fix:** Label file observations, corpus extrapolations, and unmeasured quantities separately; remove the projected `PASS`; then production-gate both passes using the committed real closure set before authorizing pass 2 corpus-wide.
 
-6. **Medium — sampling working set cannot guarantee “fail rather than swap.”** Working set counts resident pages and can fall as Windows pages memory out; `PrivateUsage` is the process commit charge. Pass 2 also adds the unmeasured persistent closure set to the node index, which the 6.58 GB measurement did not include. [memory gate](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:296>) [Microsoft memory counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex)
+6. **Medium — sampling working set cannot guarantee “fail rather than swap.”** Working set counts resident pages and can fall as Windows pages memory out; `PrivateUsage` is the process commit charge. Pass 2 also adds the unmeasured persistent closure set to the node index, which the 6.58 GB measurement did not include. [memory gate](OSM-NORMALISATION-PLAN.md#L296) [Microsoft memory counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex)
 
    **Fix:** Enforce the ceiling on `PrivateUsage`/commit—preferably with a Job Object hard limit—while retaining working set only as an observability metric, and measure the real pass-2 peak with `S` loaded.
 
@@ -789,27 +789,27 @@ margin is 2.07x, and the pass-2 gate file should be chosen by maximum observed c
 
 Material defects remain.
 
-1. **Critical — duplicate suppression still defeats closure.** Every `(site_id, osm_id)` in `S` exists because pass 1 emitted that pair in at least one origin. Suppressing pass 2 whenever that same two-column pair was emitted therefore suppresses the other-origin counterpart that pass 2 exists to recover. [closure](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:239>) [suppression](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:265>)
+1. **Critical — duplicate suppression still defeats closure.** Every `(site_id, osm_id)` in `S` exists because pass 1 emitted that pair in at least one origin. Suppressing pass 2 whenever that same two-column pair was emitted therefore suppresses the other-origin counterpart that pass 2 exists to recover. [closure](OSM-NORMALISATION-PLAN.md#L239) [suppression](OSM-NORMALISATION-PLAN.md#L265)
 
    **Fix:** Track pass-1 emissions by `(site_id, origin, source_region, osm_id)` and suppress only that exact record while still emitting every missing origin/region counterpart selected through `S`.
 
-2. **High — the flags still produce the wrong Plan C road supply.** A tag-changed counterpart can have `intersects_window=true` but `selected_by_predicate=false`; defining road supply solely on `intersects_window` includes that non-road closure record. It also remains `closure_only=true`, contrary to the proof’s “rather than being stamped closure-only” wording. [flags](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:253>) [supply](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:261>) [proof](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:740>)
+2. **High — the flags still produce the wrong Plan C road supply.** A tag-changed counterpart can have `intersects_window=true` but `selected_by_predicate=false`; defining road supply solely on `intersects_window` includes that non-road closure record. It also remains `closure_only=true`, contrary to the proof’s “rather than being stamped closure-only” wording. [flags](OSM-NORMALISATION-PLAN.md#L253) [supply](OSM-NORMALISATION-PLAN.md#L261) [proof](OSM-NORMALISATION-PLAN.md#L740)
 
    **Fix:** Define road supply and road coverage as `intersects_window AND selected_by_predicate`, define `closure_only = NOT(intersects_window AND selected_by_predicate)` for retained endpoints, and require the tag-changed fixture to carry both `intersects_window=true` and `closure_only=true`.
 
-3. **High — the NTFS classifier still lacks a valid first-publication and identity protocol.** A brand-new manifest starts with `D`, `S`, and `B` all absent, which no row covers. The expected file IDs used after a crash are never durably recorded; row 6b creates a new placeholder whose identity cannot satisfy row 4 after another kill; the unconditional equal-digest no-op can succeed even when `D` is absent; and row 6a restores from `B` immediately before a rule saying never to restore from `B`. [table](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:487>) [rules](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:504>)
+3. **High — the NTFS classifier still lacks a valid first-publication and identity protocol.** A brand-new manifest starts with `D`, `S`, and `B` all absent, which no row covers. The expected file IDs used after a crash are never durably recorded; row 6b creates a new placeholder whose identity cannot satisfy row 4 after another kill; the unconditional equal-digest no-op can succeed even when `D` is absent; and row 6a restores from `B` immediately before a rule saying never to restore from `B`. [table](OSM-NORMALISATION-PLAN.md#L487) [rules](OSM-NORMALISATION-PLAN.md#L504)
 
    **Fix:** Add an all-absent initialization row, condition the equal-digest no-op on a verified destination, either persist expected identities in a flushed transaction intent or remove that unverifiable criterion, and roll verified staging forward by atomic rename rather than exposing an old/empty placeholder.
 
-4. **High — the Job Object limit does not provide the promised termination behavior.** `JOB_OBJECT_LIMIT_PROCESS_MEMORY` causes an over-limit commit attempt to fail; it does not itself guarantee process termination. The reused job helper currently sets only kill-on-close and die-on-unhandled-exception, not any memory limit. [sandbox_process.py](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/forecast/sandbox_process.py:81>) [Microsoft job-limit documentation](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_limit_information)
+4. **High — the Job Object limit does not provide the promised termination behavior.** `JOB_OBJECT_LIMIT_PROCESS_MEMORY` causes an over-limit commit attempt to fail; it does not itself guarantee process termination. The reused job helper currently sets only kill-on-close and die-on-unhandled-exception, not any memory limit. [sandbox_process.py](../../forecast/sandbox_process.py#L81) [Microsoft job-limit documentation](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_limit_information)
 
    **Fix:** Freeze a supervised child-process design using a process/job commit limit plus explicit memory-limit notification or allocation-failure handling that calls `TerminateJobObject`, and ensure both `S` and the node index are inside the limited job total.
 
-5. **Medium — clipped anchors can cease to be `LineString`s.** Intersecting a winding way with a box can yield a `MultiLineString`, point-only touch, geometry collection, or empty geometry; the plan freezes neither component handling nor projection-versus-clipping order, so two conforming Plan B implementations can generate different candidates. [anchor contract](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:276>)
+5. **Medium — clipped anchors can cease to be `LineString`s.** Intersecting a winding way with a box can yield a `MultiLineString`, point-only touch, geometry collection, or empty geometry; the plan freezes neither component handling nor projection-versus-clipping order, so two conforming Plan B implementations can generate different candidates. [anchor contract](OSM-NORMALISATION-PLAN.md#L276)
 
    **Fix:** Project first into the frozen site UTM, intersect there, retain all positive-length lineal components as the anchor, and explicitly exclude or flag empty and point-only intersections.
 
-6. **Medium — stale measurement claims remain.** The plan still calls Indonesia the “worst-case file” after stating byte size does not order memory, reports a 2.6× margin from working set after demoting working set from the gate, and calls 6.58 GB a “ceiling.” The commit-based pass-1 margin is approximately 2.07×, and the pass-2 pilot should use the file with maximum observed pass-1 commit, not largest bytes. [index claim](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:311>) [memory interpretation](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:366>) [projection](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:372>)
+6. **Medium — stale measurement claims remain.** The plan still calls Indonesia the “worst-case file” after stating byte size does not order memory, reports a 2.6× margin from working set after demoting working set from the gate, and calls 6.58 GB a “ceiling.” The commit-based pass-1 margin is approximately 2.07×, and the pass-2 pilot should use the file with maximum observed pass-1 commit, not largest bytes. [index claim](OSM-NORMALISATION-PLAN.md#L311) [memory interpretation](OSM-NORMALISATION-PLAN.md#L366) [projection](OSM-NORMALISATION-PLAN.md#L372)
 
    **Fix:** Rename Indonesia the largest-by-bytes tested file, calculate margin from 8.22 GB commit charge, and select the pass-2 gate file from pass 1’s measured maximum commit rather than compressed size.
 
@@ -862,28 +862,28 @@ construction" guard that §2.3 already conceded was chosen.
 
 Material findings remain. The corrected suppression key and derived `closure_only` truth table are sound within the acquired corpus, but the following still break the contract:
 
-1. **Critical — “any distance” merely moved the boundary.** Pass 2 scans only the 36 acquired extracts, so a counterpart moved outside their union remains silently absent; §6.1’s unqualified promise is false. [§2.2](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:260>)  
+1. **Critical — “any distance” merely moved the boundary.** Pass 2 scans only the 36 acquired extracts, so a counterpart moved outside their union remains silently absent; §6.1’s unqualified promise is false. [§2.2](OSM-NORMALISATION-PLAN.md#L260)  
 Fix: Scope the guarantee to “any distance within the acquired corpus,” emit per-origin presence/coverage, treat absence as UNKNOWN, or acquire globally covering snapshots.
 
-2. **Critical — `max_complete_radius_m` does not establish source completeness.** It measures distance to Plan A’s processing-mask boundary, while historical extract coverage explicitly remains UNKNOWN; it proves only that Plan A added no further truncation. [§2.3](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:314>)  
+2. **Critical — `max_complete_radius_m` does not establish source completeness.** It measures distance to Plan A’s processing-mask boundary, while historical extract coverage explicitly remains UNKNOWN; it proves only that Plan A added no further truncation. [§2.3](OSM-NORMALISATION-PLAN.md#L314)  
 Fix: Rename it `max_processing_radius_m` and make completeness conditional on separately proven historical source coverage.
 
-3. **High — per-site facts have no defined post-dedup representation.** Flags are keyed by site, but deduplication is keyed only by `(origin, osm_type, osm_id)`, and the promised origin output names only `source_regions[]`; identity edges cannot carry Plan C membership for single-origin ways. [§4.1](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:419>)  
+3. **High — per-site facts have no defined post-dedup representation.** Flags are keyed by site, but deduplication is keyed only by `(origin, osm_type, osm_id)`, and the promised origin output names only `source_regions[]`; identity edges cannot carry Plan C membership for single-origin ways. [§4.1](OSM-NORMALISATION-PLAN.md#L419)  
 Fix: Publish a manifest-bound `(site_id, origin, osm_type, osm_id)` membership/flag table, or freeze an exact consumer-side rederivation contract.
 
-4. **Critical — the intent record has no lifecycle state.** It is absent from the table, no action deletes it, and terminal row 1 says “none,” leaving a stale intent to poison the next publication. [§5.2](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:534>)  
+4. **Critical — the intent record has no lifecycle state.** It is absent from the table, no action deletes it, and terminal row 1 says “none,” leaving a stale intent to poison the next publication. [§5.2](OSM-NORMALISATION-PLAN.md#L534)  
 Fix: Add intent presence/version to every state and delete it last, only after verified `D=d_new`, `S/B` absent, with kill tests around deletion.
 
-5. **Critical — “no intent means pre-publish” contradicts the stated NTFS durability limit.** A power loss may lose or reorder the intent’s directory entry independently of `D/S/B`, so absence cannot establish a clean tree and the classifier does not make that survivable. [durability claim](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:579>)  
+5. **Critical — “no intent means pre-publish” contradicts the stated NTFS durability limit.** A power loss may lose or reorder the intent’s directory entry independently of `D/S/B`, so absence cannot establish a clean tree and the classifier does not make that survivable. [durability claim](OSM-NORMALISATION-PLAN.md#L579)  
 Fix: Treat absent intent as clean only after validating the last committed DAG/pointer and finding no transaction remnants; otherwise fail closed and narrow the survivability claim.
 
-6. **Critical — first publication invokes an impossible transition.** `init` has `D` absent but says to create `S` and use row 4, whose action is `ReplaceFileW(D,S,B)` and requires an existing destination. [state table](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:541>)  
+6. **Critical — first publication invokes an impossible transition.** `init` has `D` absent but says to create `S` and use row 4, whose action is `ReplaceFileW(D,S,B)` and requires an existing destination. [state table](OSM-NORMALISATION-PLAN.md#L541)  
 Fix: Route flushed first-publication staging through row 6’s `MoveFileExW(S,D)` transition.
 
 7. **Critical — the claimed identity checks are not implementable.** Intent records only the old destination file ID, not staging’s ID, while row 6 accepts `B=any` and then deletes it; a foreign same-digest staging file can satisfy a row and an unrelated backup can be destroyed.  
 Fix: Record staging identity and an operation nonce before mutating `D`; permit `B` only absent or verified-old, with every other identity routed to row 8 and never deleted.
 
-8. **High — concurrent first publication is not actually serialized by specification.** Only classification/recovery is explicitly inside the lock critical section; intent absence checking, exclusive creation, staging, publication, cleanup, and intent deletion are not. [lock rule](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:576>)  
+8. **High — concurrent first publication is not actually serialized by specification.** Only classification/recovery is explicitly inside the lock critical section; intent absence checking, exclusive creation, staging, publication, cleanup, and intent deletion are not. [lock rule](OSM-NORMALISATION-PLAN.md#L576)  
 Fix: Put the entire transaction under the fixed locks, create intent/staging with `CREATE_NEW`, and test two simultaneous first publishers.
 
 9. **High — the Job Object termination signal is not guaranteed.** Microsoft documents ordinary completion-port messages such as `JOB_OBJECT_MSG_JOB_MEMORY_LIMIT` as non-guaranteed; therefore the supervisor cannot promise to call `TerminateJobObject` on every hard-limit breach. [Microsoft Job Objects documentation](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)  
@@ -937,25 +937,25 @@ each round I correct a claim in one location and leave the same claim standing e
 
 Material defects remain despite the closure and membership improvements:
 
-1. **Critical — intent creation is impossible as specified.** The intent must be written before staging creation yet must contain staging’s file ID; row 0 explicitly has `S` absent, and first publication also lacks a state for `intent=present, D/S/B=absent`. [§5.2](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:568>)  
+1. **Critical — intent creation is impossible as specified.** The intent must be written before staging creation yet must contain staging’s file ID; row 0 explicitly has `S` absent, and first publication also lacks a state for `intent=present, D/S/B=absent`. [§5.2](OSM-NORMALISATION-PLAN.md#L568)  
 Fix: Create, write, flush, and identify staging under the locks before publishing the intent, then treat no-intent staging as an enumerable orphan; alternatively add a provisional-intent phase and all associated crash states.
 
-2. **Critical — `d_old == d_new` makes the table non-deterministic.** With intent present and `D=d_old=d_new`, `S/B` absent, both row 0 and row 1c match but prescribe opposite actions; the no-op exists only in the proof. [state table](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:573>)  
+2. **Critical — `d_old == d_new` makes the table non-deterministic.** With intent present and `D=d_old=d_new`, `S/B` absent, both row 0 and row 1c match but prescribe opposite actions; the no-op exists only in the proof. [state table](OSM-NORMALISATION-PLAN.md#L573)  
 Fix: Resolve verified equal-digest publication under the locks before creating intent, and specify an explicit equal-digest recovery rule.
 
-3. **High — cleanup order contradicts itself and creates an uncovered state.** Row 3 deletes `S` then `B`, while the rule deletes `B` then `S`; a kill after the latter’s first deletion yields `intent present, D=d_new, S=d_new, B absent`, which matches no recoverable row. [cleanup rule](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:608>)  
+3. **High — cleanup order contradicts itself and creates an uncovered state.** Row 3 deletes `S` then `B`, while the rule deletes `B` then `S`; a kill after the latter’s first deletion yields `intent present, D=d_new, S=d_new, B absent`, which matches no recoverable row. [cleanup rule](OSM-NORMALISATION-PLAN.md#L608)  
 Fix: Freeze `S → B → intent` everywhere and test a kill after each deletion.
 
 4. **High — absent-intent remnant detection is not implementable from the recorded data.** The exact staging and backup paths depend on a nonce stored only in the potentially missing intent, yet recovery promises to inspect “any derived path” without defining an enumerable naming rule.  
 Fix: Freeze target-prefixed, directory-enumerable transaction filenames and scan them under the locks; any matching remnant must fail closed or enter an explicit orphan-cleanup state.
 
-5. **High — the promised presence/UNKNOWN output still has no schema.** The frozen edge schema contains no presence fields, and a way present in only one origin has no edge on which to emit anything; the membership table records present members but cannot represent absent origins. [§6.1 schema](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:649>)  
+5. **High — the promised presence/UNKNOWN output still has no schema.** The frozen edge schema contains no presence fields, and a way present in only one origin has no edge on which to emit anything; the membership table records present members but cannot represent absent origins. [§6.1 schema](OSM-NORMALISATION-PLAN.md#L649)  
 Fix: Publish a table keyed `(site_id, osm_id, origin)` with `presence_in_acquired_corpus` and a distinct `global_counterpart_status`; build edges only between present endpoints.
 
-6. **High — the guaranteed memory notification remains under-specified.** “Below 17 GB” does not freeze the actual authorization ceiling, and the proof’s generic over-limit allocation could exercise only the hard-limit allocation-failure path rather than the notification path. [§3](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:407>)  
+6. **High — the guaranteed memory notification remains under-specified.** “Below 17 GB” does not freeze the actual authorization ceiling, and the proof’s generic over-limit allocation could exercise only the hard-limit allocation-failure path rather than the notification path. [§3](OSM-NORMALISATION-PLAN.md#L407)  
 Fix: Freeze and record an exact soft threshold, then separately test gradual allocation crossing it below 17 GB and a single allocation rejected by the hard limit.
 
-7. **Medium — the unknown-tag assertion has a false-negative case.** Boolean predicate equality does not detect `mystery:highway` when the same way also has ordinary `highway`; both predicates remain true despite the unknown namespace. [§1.2](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:220>)  
+7. **Medium — the unknown-tag assertion has a false-negative case.** Boolean predicate equality does not detect `mystery:highway` when the same way also has ordinary `highway`; both predicates remain true despite the unknown namespace. [§1.2](OSM-NORMALISATION-PLAN.md#L220)  
 Fix: Independently assert that every observed `*:highway` key belongs to the disposition table, including a fixture co-tagged with ordinary `highway`.
 
 8. **Medium — stale overclaims remain.** The measurement table still calls Indonesia the “largest-file pipeline,” the risks still call the chosen guard “conservative,” and §4.6 says the duplicate preflight is step 3 although the table makes it step 4.  
@@ -1036,25 +1036,25 @@ longer exists. Regenerated from the current table.
 
 §5 still has material defects:
 
-1. **Critical — `orphan` overlaps row 8 and may delete an unverified backup.** `orphan` accepts `B=any`, while row 8 accepts every unverified identity; the same state can therefore mean “delete B” or “delete nothing,” directly contradicting the B-verification rule. [state table](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:609>)  
+1. **Critical — `orphan` overlaps row 8 and may delete an unverified backup.** `orphan` accepts `B=any`, while row 8 accepts every unverified identity; the same state can therefore mean “delete B” or “delete nothing,” directly contradicting the B-verification rule. [state table](OSM-NORMALISATION-PLAN.md#L609)  
 Fix: Restrict orphan cleanup to `intent absent, S valid-for-target, B absent`; any B without a valid intent must route to row 8 and never be deleted automatically.
 
-2. **Critical — putting the nonce in staging content breaks manifest identity.** `MoveFileExW`/`ReplaceFileW` publishes staging bytes unchanged, so a fresh nonce either changes `d_new` every run—defeating equal-digest reuse and deterministic manifests—or makes staging’s digest differ from the declared `d_new`. [nonce rule](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:582>)  
+2. **Critical — putting the nonce in staging content breaks manifest identity.** `MoveFileExW`/`ReplaceFileW` publishes staging bytes unchanged, so a fresh nonce either changes `d_new` every run—defeating equal-digest reuse and deterministic manifests—or makes staging’s digest differ from the declared `d_new`. [nonce rule](OSM-NORMALISATION-PLAN.md#L582)  
 Fix: Keep the nonce only in intent and authenticate staging using its recorded file ID plus `d_new`; any nonce-removal transformation would require additional committed states.
 
 3. **High — target-derived suffixes are enumerable but not collision-free.** A legitimate target named `foo.__stg` occupies exactly the staging path for target `foo`; recovery for `foo` could classify or delete another target.  
 Fix: Reserve and validate the suffix namespace for all targets, or use a dedicated same-volume transaction directory keyed by a collision-resistant hash of the canonical target path.
 
-4. **High — “verified B” remains undefined.** The intent records staging’s file ID but no original destination or expected backup identity, while the classifier claims digest-and-identity comparison and routes an “unverified” B to row 8. [intent fields](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:592>)  
+4. **High — “verified B” remains undefined.** The intent records staging’s file ID but no original destination or expected backup identity, while the classifier claims digest-and-identity comparison and routes an “unverified” B to row 8. [intent fields](OSM-NORMALISATION-PLAN.md#L592)  
 Fix: Record the pre-mutation destination identity and explicitly define which observable digest/path/identity transition authenticates B after each `ReplaceFileW` outcome.
 
 5. **High — equal-digest no-op is not ordered after recovery.** If `D=d_new` but stale intent/staging/backup artifacts remain, the pre-table no-op can return without classifying or cleaning them, causing the next same-target operation to collide with `CREATE_NEW`.  
 Fix: Under the locks, recover or fail on all remnants first; permit the no-op only when intent, S, and B are absent and the DAG/pointer validate.
 
-6. **High — the power-loss durability claim lacks a mandatory consumer gate.** Because namespace changes may reorder, the pointer rename may survive while a child manifest’s namespace entry does not; validation only before pointer replacement cannot protect a consumer after reboot. [§5.3](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:652>)  
+6. **High — the power-loss durability claim lacks a mandatory consumer gate.** Because namespace changes may reorder, the pointer rename may survive while a child manifest’s namespace entry does not; validation only before pointer replacement cannot protect a consumer after reboot. [§5.3](OSM-NORMALISATION-PLAN.md#L652)  
 Fix: Require every pointer dereference to revalidate the complete hash-linked DAG before returning artifacts, with startup recovery completed first.
 
-7. **Medium — the proof still targets the previous table.** It names nonexistent row 0 and does not specifically exercise the new orphan and 2b transitions or the staging-before-intent kill boundary. [proof](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:895>)  
+7. **Medium — the proof still targets the previous table.** It names nonexistent row 0 and does not specifically exercise the new orphan and 2b transitions or the staging-before-intent kill boundary. [proof](OSM-NORMALISATION-PLAN.md#L895)  
 Fix: Generate tests from the current state variants and inject a kill before and after every adjacent action, including orphan cleanup and each `S → B → intent` deletion.
 
 VERDICT: REVISE
@@ -1117,7 +1117,7 @@ hard error rather than a partial read.
 
 §5 still has material defects.
 
-1. **Critical: the “complete” table omits clean entry states.** Before an update, `I/S/B` are absent and `D=d_old`; before first publication all four may be absent. Neither state appears in the table, although recovery is mandatory before staging begins. An empty transaction directory created before `S` is another uncovered state. [§5.2 table](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:623>)  
+1. **Critical: the “complete” table omits clean entry states.** Before an update, `I/S/B` are absent and `D=d_old`; before first publication all four may be absent. Neither state appears in the table, although recovery is mandatory before staging begins. An empty transaction directory created before `S` is another uncovered state. [§5.2 table](OSM-NORMALISATION-PLAN.md#L623)  
    **Fix:** Add explicit `clean-existing`, externally-authorised `clean-first`, and empty-slot rows.
 
 2. **Critical: `init` and row 6 overlap.** Both accept `intent=present, D=absent, S=d_new, B=absent`; meanwhile the intent supposedly always contains a pre-mutation destination file ID, which cannot exist for `init`.  
@@ -1135,7 +1135,7 @@ hard error rather than a partial read.
 6. **High: “canonical target path” is not a frozen algorithm.** Case aliases, 8.3 names, hard links, and missing first-publication targets can map one NTFS object to different hashes and slots. `GetFullPathName` itself does not canonicalize the supplied name. The plan also does not explicitly apply reparse/volume checks to the sibling `.__txn` chain. [Windows naming rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file), [GetFullPathName](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfullpathnamea)  
    **Fix:** Define canonicalization from an opened parent handle plus validated final component, reject case-sensitive directories and hard-linked targets, reserve `.__txn`, and validate every transaction-path component as local NTFS and non-reparse.
 
-7. **Medium: read-side validation needs snapshot semantics.** Revalidating the DAG does close the integrity gap only if the pointer is read once and consumers use the exact bytes or handles validated; validating paths and reopening them later leaves a TOCTOU gap. [§5.3](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:678>)  
+7. **Medium: read-side validation needs snapshot semantics.** Revalidating the DAG does close the integrity gap only if the pointer is read once and consumers use the exact bytes or handles validated; validating paths and reopening them later leaves a TOCTOU gap. [§5.3](OSM-NORMALISATION-PLAN.md#L678)  
    **Fix:** Freeze one pointer snapshot per read and return artifacts through handles opened and hashed during that traversal.
 
 The narrow durability wording itself is defensible: it promises atomic visibility and flushed contents, not power-loss durability of namespace changes. Consumer revalidation correctly converts reordering into a hard error rather than a partial read. The unresolved classifier and orphan states prevent the recovery protocol from supporting that claim yet.
@@ -1194,7 +1194,7 @@ incomplete, but a publication can be lost** — which is what the retained gener
 
 §5 is substantially simpler, but the pointer and garbage collector remain materially unsound.
 
-1. **Critical: the pointer outcome table contradicts `ReplaceFileW`.** With no backup, error 1176 can remove the old destination while leaving the replacement at its temporary name; 1177 also does not mean the new digest is visible at the pointer path. Therefore “previous DAG intact” and “1177 exposed” are false. [§5.2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:598>), [Microsoft’s documented outcomes](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)  
+1. **Critical: the pointer outcome table contradicts `ReplaceFileW`.** With no backup, error 1176 can remove the old destination while leaving the replacement at its temporary name; 1177 also does not mean the new digest is visible at the pointer path. Therefore “previous DAG intact” and “1177 exposed” are false. [§5.2](OSM-NORMALISATION-PLAN.md#L598), [Microsoft’s documented outcomes](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)  
    **Fix:** Specify a small pointer-only `D/S` recovery protocol that rolls verified staging forward after 1176/1177, or use a transactional pointer store; do not classify these outcomes from the return code alone.
 
 2. **Critical: first publication cannot use the stated pointer operation.** `ReplaceFileW` requires an existing destination, but v12 says first publication follows the ordinary path while eliminating the placeholder.  
@@ -1215,7 +1215,7 @@ incomplete, but a publication can be lost** — which is what the retained gener
 7. **High: the crash-safety claim contradicts the admitted power-loss model.** §5.2 says every outcome leaves a complete DAG, while §5.3 correctly admits that the pointer rename can persist while a child’s namespace entry disappears. Consumer revalidation preserves integrity, but the pointer can still name an incomplete DAG and reads can become unavailable.  
    **Fix:** Scope the complete-DAG claim and proof to process termination; state separately that power loss may produce a pointer that fails validation.
 
-8. **High: the plan still references the abandoned helper.** The existing `publish_container` requires a pre-existing placeholder, a non-null backup, and the old state table, yet the plan and proof continue assigning pointer publication and locality checks to it. [Existing helper](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/forecast/_atomic_publish.py:217>), [stale proof reference](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:898>)  
+8. **High: the plan still references the abandoned helper.** The existing `publish_container` requires a pre-existing placeholder, a non-null backup, and the old state table, yet the plan and proof continue assigning pointer publication and locality checks to it. [Existing helper](../../forecast/_atomic_publish.py#L217), [stale proof reference](OSM-NORMALISATION-PLAN.md#L898)  
    **Fix:** Specify new `publish_content_object` and `publish_pointer` primitives and remove `publish_container` from Plan A’s execution and proof contracts.
 
 The single-snapshot, handle-bound consumer traversal is sound. The immutable artifact layer is also the right foundation. The remaining mutable pointer still needs a truthful failure protocol, and garbage collection needs explicit liveness and ordering contracts.
@@ -1302,11 +1302,11 @@ Direct answers:
 
 Findings:
 
-1. **Critical: `pointer.<N+1>` becomes visible before it is complete.** `CREATE_NEW` creates the final directory entry immediately; a kill after creation or a partial write leaves a permanently invalid generation that later publishers cannot reuse under the stated `N+1` algorithm. [§5.2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:625>) Microsoft documents that `CREATE_NEW` creates the file and only arbitrates prior existence; it does not commit the later contents atomically. [CreateFile](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilea)
+1. **Critical: `pointer.<N+1>` becomes visible before it is complete.** `CREATE_NEW` creates the final directory entry immediately; a kill after creation or a partial write leaves a permanently invalid generation that later publishers cannot reuse under the stated `N+1` algorithm. [§5.2](OSM-NORMALISATION-PLAN.md#L625) Microsoft documents that `CREATE_NEW` creates the file and only arbitrates prior existence; it does not commit the later contents atomically. [CreateFile](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilea)
 
    **Fix:** Write and flush a unique pointer temporary, close it, then perform a non-replacing rename to the final generation name under the publication lock.
 
-2. **Critical: `CREATE_NEW` does not reject stale content.** If publishers A and B observe N, A creates N+1, and B “re-validates and retries,” B can publish its old DAG as N+2; a publisher waking after several generations has the same problem. [stale-publication rule](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:632>)
+2. **Critical: `CREATE_NEW` does not reject stale content.** If publishers A and B observe N, A creates N+1, and B “re-validates and retries,” B can publish its old DAG as N+2; a publisher waking after several generations has the same problem. [stale-publication rule](OSM-NORMALISATION-PLAN.md#L632)
 
    **Fix:** Record the expected predecessor and, under the publication lock, abort the build if current no longer equals it; never renumber and retry the same stale DAG.
 
@@ -1314,7 +1314,7 @@ Findings:
 
    **Fix:** Allocate from the greatest generation filename ever created while separately validating the expected current predecessor, and never reuse a generation number.
 
-4. **Critical: reader leases have an installation race with sweeping.** A reader can select a generation and be descheduled before its lease becomes a root; after a newer publication, an exclusive sweep can collect the selected generation before the lease appears. [root set](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:643>)
+4. **Critical: reader leases have an installation race with sweeping.** A reader can select a generation and be descheduled before its lease becomes a root; after a newer publication, an exclusive sweep can collect the selected generation before the lease appears. [root set](OSM-NORMALISATION-PLAN.md#L643)
 
    **Fix:** Have readers acquire the shared store lease before snapshot selection and retain it until all returned handles close, eliminating the separate reader-root handshake.
 
@@ -1330,11 +1330,11 @@ Findings:
 
    **Fix:** Under the shared store lease and a brief publication lock, snapshot and open actual generation files, then validate that finite descending set with strict parsing, resource limits, and digest-result memoization.
 
-8. **High: fallback can silently return semantically stale or incompatible data.** Cryptographic DAG validity does not establish that an older generation has the schema, cache key, logical dataset, or freshness required by the consumer, while §5.2 says fallback and §5.3 says validation failure is a hard error. [consumer gate](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:689>)
+8. **High: fallback can silently return semantically stale or incompatible data.** Cryptographic DAG validity does not establish that an older generation has the schema, cache key, logical dataset, or freshness required by the consumer, while §5.2 says fallback and §5.3 says validation failure is a hard error. [consumer gate](OSM-NORMALISATION-PLAN.md#L689)
 
    **Fix:** Validate the consumer’s expected dataset/schema/cache identity and return a structured degraded-fallback result containing the selected and rejected generations rather than silently succeeding.
 
-9. **High: immutability is conventional rather than enforced.** A writable canonical file, hard link, or reparse/path race can change bytes after validation; the supposedly reusable helper checks only the final directory and a path substring, not all ancestors, filesystem type, link count, or handle identity. [existing helper](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/forecast/_atomic_publish.py:154>) [reuse claim](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:904>)
+9. **High: immutability is conventional rather than enforced.** A writable canonical file, hard link, or reparse/path race can change bytes after validation; the supposedly reusable helper checks only the final directory and a path substring, not all ancestors, filesystem type, link count, or handle identity. [existing helper](../../forecast/_atomic_publish.py#L154) [reuse claim](OSM-NORMALISATION-PLAN.md#L904)
 
    **Fix:** Use a protected store ACL, handle-relative operations from a verified NTFS root, reject reparse points and unexpected hard links, and open validated artifacts without write sharing.
 
@@ -1350,7 +1350,7 @@ Findings:
 
    **Fix:** Freeze one handle-based rename primitive with `ReplaceIfExists = FALSE`, checked source flush/close, explicit target-exists verification, and fail-closed handling for every other error.
 
-13. **Medium: old-pointer terminology remains in normative text and proof.** Section 5.3 still says the pointer is “replaced” and its “rename” survives, while the proof still tests “pointer replacement refused,” contradicting the new direct-creation primitive. [§5.3](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:689>) [proof](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:951>)
+13. **Medium: old-pointer terminology remains in normative text and proof.** Section 5.3 still says the pointer is “replaced” and its “rename” survives, while the proof still tests “pointer replacement refused,” contradicting the new direct-creation primitive. [§5.3](OSM-NORMALISATION-PLAN.md#L689) [proof](OSM-NORMALISATION-PLAN.md#L951)
 
    **Fix:** Rewrite the normative text and proof around generation-record publication, invalid-generation holes, predecessor rejection, and fallback selection.
 
@@ -1401,31 +1401,31 @@ Direct answers:
 
 Findings:
 
-1. **Critical: the rename primitive uses a closed handle.** The plan flushes and closes the temporary, then calls `SetFileInformationByHandle`, but that API requires an open handle identifying the source file. [artifact primitive](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:620>) [Microsoft API contract](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-setfileinformationbyhandle)
+1. **Critical: the rename primitive uses a closed handle.** The plan flushes and closes the temporary, then calls `SetFileInformationByHandle`, but that API requires an open handle identifying the source file. [artifact primitive](OSM-NORMALISATION-PLAN.md#L620) [Microsoft API contract](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-setfileinformationbyhandle)
 
    **Fix:** Open the temporary initially with write and `DELETE` access, flush it, rename through that same live handle, then close after the rename.
 
-2. **Critical: expected-predecessor comparison has an ABA race after fallback.** Publisher P records N; Q publishes N+1; power loss invalidates N+1 so current falls back to N; P wakes, sees its expected N again, and publishes the stale DAG above the high-water mark. [predecessor rule](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:654>)
+2. **Critical: expected-predecessor comparison has an ABA race after fallback.** Publisher P records N; Q publishes N+1; power loss invalidates N+1 so current falls back to N; P wakes, sees its expected N again, and publishes the stale DAG above the high-water mark. [predecessor rule](OSM-NORMALISATION-PLAN.md#L654)
 
    **Fix:** Record and compare a state token containing both current generation identity and observed high-water/publication epoch, aborting if either changed.
 
-3. **Critical: the independently persisted high-water mark has no persistence protocol.** Its file format, update primitive, ordering against generation publication and retirement, and power-loss outcomes are unspecified despite the Risks section claiming the mutable parts now have explicit protocols. [high-water claim](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:650>)
+3. **Critical: the independently persisted high-water mark has no persistence protocol.** Its file format, update primitive, ordering against generation publication and retirement, and power-loss outcomes are unspecified despite the Risks section claiming the mutable parts now have explicit protocols. [high-water claim](OSM-NORMALISATION-PLAN.md#L650)
 
    **Fix:** Use permanent append-only allocation tickets published under the publication lock, or retain all tiny generation records forever and derive high-water from their maximum name.
 
-4. **Critical: the normative publisher store-lease rule has disappeared.** Section 5 no longer requires a publisher to hold the shared store lease from its first object write through completed generation publication, although the proof still claims this property; without it, the original publisher/sweep deletion race returns. [proof-only assertion](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:1029>)
+4. **Critical: the normative publisher store-lease rule has disappeared.** Section 5 no longer requires a publisher to hold the shared store lease from its first object write through completed generation publication, although the proof still claims this property; without it, the original publisher/sweep deletion race returns. [proof-only assertion](OSM-NORMALISATION-PLAN.md#L1029)
 
    **Fix:** Restore the shared publisher lease requirement explicitly and hold it through success, predecessor abort, or abandonment of the publication attempt.
 
-5. **High: the anchor invariant has no establishment procedure.** Nothing defines when startup validation occurs, how the anchor is recorded, what happens on a fresh store or when none validates, or when an old anchor may be retired. [anchor assertion](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:684>)
+5. **High: the anchor invariant has no establishment procedure.** Nothing defines when startup validation occurs, how the anchor is recorded, what happens on a fresh store or when none validates, or when an old anchor may be retired. [anchor assertion](OSM-NORMALISATION-PLAN.md#L684)
 
    **Fix:** Before any sweep, acquire the exclusive store lease, validate pre-boot generations, atomically pin one anchor, prohibit sweeping if none exists, and rotate only after a successor survives a later reboot and validation.
 
-6. **High: the complete lock order and publication critical section remain unspecified.** Section 5.4 still lists only cache-key then publication lock, omitting the store lease and failing to state that current selection, token comparison, allocation, and final rename occur under one uninterrupted lock hold. [lock contract](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:757>)
+6. **High: the complete lock order and publication critical section remain unspecified.** Section 5.4 still lists only cache-key then publication lock, omitting the store lease and failing to state that current selection, token comparison, allocation, and final rename occur under one uninterrupted lock hold. [lock contract](OSM-NORMALISATION-PLAN.md#L757)
 
    **Fix:** Freeze `cache-key lock → store lease → publication lock`, with compare, allocation-ticket publication, and generation rename inside one publication-lock critical section.
 
-7. **High: “finite” is not “bounded.”** Snapshotting and opening every generation file can exhaust handles or spend unbounded time when the append-only namespace is large; limits cover manifest size and DAG depth but not generation count, total nodes, bytes, or hash work. [selection algorithm](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:670>)
+7. **High: “finite” is not “bounded.”** Snapshotting and opening every generation file can exhaust handles or spend unbounded time when the append-only namespace is large; limits cover manifest size and DAG depth but not generation count, total nodes, bytes, or hash work. [selection algorithm](OSM-NORMALISATION-PLAN.md#L670)
 
    **Fix:** Cap candidate count and aggregate validation work, avoid opening all candidates simultaneously, and return a typed hard error when any budget is exceeded.
 
@@ -1433,7 +1433,7 @@ Findings:
 
    **Fix:** Define explicit active, resumed, abandoned, and published pin outcomes, and publish an append-only retirement record before collection while holding the exclusive store lease.
 
-9. **High: the ACL design lacks a writer principal.** The plan denies store writes to the analysis account, but Plan A is a job Josh launches and identifies no distinct privileged publisher account; the same principal cannot both be denied writes and create canonical objects. [ACL requirement](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:636>)
+9. **High: the ACL design lacks a writer principal.** The plan denies store writes to the analysis account, but Plan A is a job Josh launches and identifies no distinct privileged publisher account; the same principal cannot both be denied writes and create canonical objects. [ACL requirement](OSM-NORMALISATION-PLAN.md#L636)
 
    **Fix:** Specify a separate publication worker identity and exact inherited ACLs, or withdraw the claim that ACLs enforce immutability.
 
@@ -1441,11 +1441,11 @@ Findings:
 
    **Fix:** Define it as successful canonical publication with the same process-crash durability as ordinary success, require callers to continue, and propagate orphan cleanup as separate structured debt.
 
-11. **High: normative contracts and proof still describe v13.** The plan still defines `publish_pointer_generation` as direct `CREATE_NEW`, calls publication a pointer swap, claims first publication is generation 1, and tests stale rejection through the refuted `CREATE_NEW` mechanism plus “3 retained generations + reader leases.” [stale primitive](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:726>) [stale proof](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:1023>)
+11. **High: normative contracts and proof still describe v13.** The plan still defines `publish_pointer_generation` as direct `CREATE_NEW`, calls publication a pointer swap, claims first publication is generation 1, and tests stale rejection through the refuted `CREATE_NEW` mechanism plus “3 retained generations + reader leases.” [stale primitive](OSM-NORMALISATION-PLAN.md#L726) [stale proof](OSM-NORMALISATION-PLAN.md#L1023)
 
    **Fix:** Regenerate every section-5 proof case and primitive contract from v14, removing direct final-name creation, fixed-depth retention, reader leases, and pointer-swap terminology.
 
-12. **Medium: the observability claim is not present in §10.2.** Section 5 says the journal now records generation and GC events, but the actual journal still lists only file progress, counts, rate, memory, disk, and last manifest. [actual §10.2](</C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/OSM-NORMALISATION-PLAN.md:897>)
+12. **Medium: the observability claim is not present in §10.2.** Section 5 says the journal now records generation and GC events, but the actual journal still lists only file progress, counts, rate, memory, disk, and last manifest. [actual §10.2](OSM-NORMALISATION-PLAN.md#L897)
 
    **Fix:** Add the promised structured publication, fallback, root-age, orphan, validation-cost, and sweep records to the normative §10.2 contract.
 

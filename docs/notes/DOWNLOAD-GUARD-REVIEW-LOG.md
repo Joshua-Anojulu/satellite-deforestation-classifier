@@ -8,13 +8,13 @@ Target: DOWNLOAD-GUARD-PLAN.md. Reviewer: codex-cli / gpt-5.6-sol. MAX_ROUNDS=3.
 1. **The skip-cost claim is contradictory and undercounted.** The plan says validation is “only paid once” while also decoding on every skip; the current corpus is 19×3×4 = 228 files, meaning roughly 23–57 GB of compressed input per completed resume, while 20 files/site would be 38–95 GB. A one-tile or overview read is not sufficient: corruption in another band/tile—such as the observed X=7, Y=14 failure—will pass.  
 Fix: Fully decode legacy files once, record an atomic validation marker tied to size/mtime, and use that marker for subsequent skips; never substitute sampled reads for full coverage.
 
-2. **Atomicity is left unresolved, but delete-on-failure is insufficient.** A process kill or power loss bypasses cleanup, and a `cube.download()` exception currently retains any nonzero partial file because validation is never reached ([download_timeseries.py](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/download_timeseries.py:184>)).  
+2. **Atomicity is left unresolved, but delete-on-failure is insufficient.** A process kill or power loss bypasses cleanup, and a `cube.download()` exception currently retains any nonzero partial file because validation is never reached ([download_timeseries.py](../../risk/download_timeseries.py#L184)).  
 Fix: Download to a unique sibling `.part` path, fully validate it, close it, then publish with `os.replace`; remove the temp on every failed attempt.
 
 3. **The invalid-existing-file transition is unspecified.** If the upgraded skip check fails, the bad destination still exists; overwriting behavior is assumed, and if all retries fail the known-bad final path can remain and still fool existence-based counters.  
 Fix: Quarantine or unlink an existing file immediately after confirmed decode failure before entering retries.
 
-4. **“Any exception means corrupt” can reject valid files.** Full-array allocation can fail from memory pressure, permissions, transient storage errors, or a broken/unsupported local codec; repeated downloading cannot repair those conditions. The existing verifier sensibly reads one band at a time ([verify_composites.py](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/census/verify_composites.py:31>)).  
+4. **“Any exception means corrupt” can reject valid files.** Full-array allocation can fail from memory pressure, permissions, transient storage errors, or a broken/unsupported local codec; repeated downloading cannot repair those conditions. The existing verifier sensibly reads one band at a time ([verify_composites.py](../../risk/census/verify_composites.py#L31)).  
 Fix: Decode all band block-windows with bounded memory, classify only raster open/decode failures as corrupt, and propagate environmental/resource failures without deleting the file.
 
 5. **“Authoritative” overstates what a full base-resolution read proves.** It catches failures in referenced base-band tiles, but not corrupt overviews/internal masks, a wrong-but-decodable GeoTIFF, unexpected band count or geometry, or corruption that still forms a valid compressed stream.  
@@ -59,7 +59,7 @@ Fix: Enumerate corruption-specific cases and explicitly exclude wrapped permissi
 2. **The advertised unique temp path is deterministic.** `dest.with_suffix(".tif.part")` produces one fixed path per destination, so concurrent invocations can write, validate, or delete each other’s temp file; a crash also leaves a stale path that may interfere with the next attempt.  
 Fix: Use a same-directory UUID/PID temp name or a per-destination lock, and define safe stale-temp cleanup.
 
-3. **Expected band-count plumbing is missing.** `_decodes(path)` has no expected-count argument, while `_download` currently receives only `cube` and `destination`. Importantly, both `reflectance` and `dispersion` are six-band cubes; `clearobs` and `solar_zenith` are one-band ([download_timeseries.py](<C:/Users/josha/OneDrive/Documents/Satellite Image Classifier/risk/download_timeseries.py:99>)).  
+3. **Expected band-count plumbing is missing.** `_decodes(path)` has no expected-count argument, while `_download` currently receives only `cube` and `destination`. Importantly, both `reflectance` and `dispersion` are six-band cubes; `clearobs` and `solar_zenith` are one-band ([download_timeseries.py](../../risk/download_timeseries.py#L99)).  
 Fix: Pass `expected_band_count` explicitly from `download_manifest`—6 for reflectance/dispersion and 1 for clearobs/solar—and test both cases plus a mismatch.
 
 4. **Environmental-error cleanup is contradictory.** The plan says cleanup occurs before every raise, but also says environmental exceptions propagate “without deletion.” Preserving an existing `dest` is correct; leaving an uncommitted `.part` after `MemoryError` is not.  

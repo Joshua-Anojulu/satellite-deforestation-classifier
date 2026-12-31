@@ -1,7 +1,7 @@
 # Label-blind census scripts
 
 Read-only feasibility censuses behind `paper/pif_infeasibility_finding.md` (retracted, kept on the `deforestation-forecasting` branch) and the AMENDMENT-4
-review (`PLAN-REVIEW-LOG.md`). All are label-blind (<=2020 inputs only), Hansen-only, download no
+review (`docs/notes/PLAN-REVIEW-LOG.md`). All are label-blind (<=2020 inputs only), Hansen-only, download no
 imagery, and write nothing into the study tree.
 
 Run with the project root on PYTHONPATH:

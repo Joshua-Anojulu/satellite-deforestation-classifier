@@ -1,6 +1,6 @@
 # Within-frontier deforestation-risk package
 
-`risk/` implements the frozen `PLAN.md` study without changing the existing
+`risk/` implements the frozen `docs/notes/PLAN.md` study without changing the existing
 detector paper. Large artifacts default to
 `C:\Users\josha\ml-data\deforestation-risk` and can be redirected with
 `RISK_DATA_ROOT`.

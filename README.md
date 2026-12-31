@@ -189,14 +189,16 @@ paper/                 paper.md, paper.tex, results_summary.md, figures/
 
 Two further packages are companion work in progress, not part of the result above:
 
-- `risk/` is a within-frontier deforestation-risk study, following `PLAN.md`. Its 35 tests
-  pass. The study itself is not finished and has no published numbers.
+- `risk/` is a within-frontier deforestation-risk study, following
+  `docs/notes/PLAN.md`. Its 35 tests pass. The study itself is not finished and has no
+  published numbers.
 - `forecast/` is an OpenStreetMap and Hansen ingestion layer for the same study. It is
   built on Windows file APIs and does not import on Linux or macOS; those tests skip
   themselves. On Windows all of them run.
 
-The uppercase `*-PLAN.md` and `*-REVIEW-LOG.md` files at the root are my working notes for
-those two packages. They are long and they are not documentation.
+`docs/notes/` holds the plans and review logs for those two packages, with an index.
+They are long working documents, not documentation, and they used to sit at the root
+where they were the first thing anyone saw.
 
 ## What this does not do
 
