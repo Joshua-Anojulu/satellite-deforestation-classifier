@@ -1,0 +1,21 @@
+# What the test suites need. This is requirements.txt without torch and
+# torchvision: nothing under test loads the model, and those wheels are
+# gigabytes. Install requirements.txt instead to train or classify.
+pytest
+
+numpy
+pandas
+scipy
+scikit-learn
+matplotlib
+pillow
+
+rasterio
+openeo
+shapely
+pyproj
+geopandas
+pyarrow
+osmium
+xarray
+requests
