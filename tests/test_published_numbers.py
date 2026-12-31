@@ -1,11 +1,12 @@
-"""The README, paper/results_summary.md and paper/paper.md all quote the same
-multi-site run. The run's own output files are too large to commit, so the
-numbers live only in prose, and prose drifts. These tests pin the three copies
-to each other and re-derive every aggregate from the per-site values.
+"""The README, paper/results_summary.md, paper/paper.md and paper/paper.tex all
+quote the same multi-site run. The run's own output files are too large to commit,
+so the numbers live only in prose, and prose drifts. These tests pin the four
+copies to each other and re-derive every aggregate from the per-site values.
 
 They are the reason a reader can trust the summary rows without the raw JSON.
 """
 import re
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from tools.results_table import METHODS, mean, read_sites, sample_sd
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README = REPO_ROOT / "README.md"
 PAPER = REPO_ROOT / "paper" / "paper.md"
+PAPER_TEX = REPO_ROOT / "paper" / "paper.tex"
 RESULTS_MD = REPO_ROOT / "paper" / "results_summary.md"
 
 SITES = read_sites()
@@ -44,6 +46,62 @@ def _readme_table_rows():
             values.append(float(m.group(1)))
         if len(values) == 3:
             rows[cells[0]] = dict(zip(METHODS, values))
+    return rows
+
+
+def _plain(name: str) -> str:
+    """First word, accents and punctuation dropped. The documents spell the sites
+    differently ('Riau' for 'Riau, Sumatra', 'Rondonia' for 'Rondonia'), so rows
+    are matched on this much and on their order."""
+    stripped = "".join(c for c in unicodedata.normalize("NFKD", name)
+                       if not unicodedata.combining(c))
+    first = stripped.split()[0] if stripped.split() else stripped
+    return "".join(c for c in first if c.isalnum()).lower()
+
+
+_NUMBER_WITH_CI = re.compile(
+    r"(-?\d+\.\d+)\s*(?:\[\s*(-?\d+\.\d+)\s*[-\u2013]\s*(-?\d+\.\d+)\s*\])?")
+
+
+def _paper_table_rows():
+    """Table 1 of paper/paper.md: eight site rows, each F1 with its interval."""
+    rows = []
+    for line in PAPER.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip().strip("*").strip() for c in line.strip("|").split("|")]
+        if len(cells) != 5 or cells[0].lower() in ("site", "") or set(cells[0]) <= set("- "):
+            continue
+        parsed = [_NUMBER_WITH_CI.fullmatch(c) for c in cells[2:]]
+        if not all(parsed):
+            continue
+        rows.append((cells[0], [(float(m.group(1)),
+                                 None if m.group(2) is None
+                                 else (float(m.group(2)), float(m.group(3))))
+                                for m in parsed]))
+    return rows
+
+
+def _latex_table_rows():
+    """The same table again in paper/paper.tex, where it carries no intervals."""
+    rows = []
+    for line in PAPER_TEX.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if "&" not in line or not line.endswith(r"\\"):
+            continue
+        cells = [re.sub(r"\\textbf\{([^}]*)\}", r"\1", c).strip()
+                 for c in line[:-2].split("&")]
+        if len(cells) != 5:
+            continue
+        values = []
+        for cell in cells[2:]:
+            m = re.fullmatch(r"(-?\d+\.\d+)", cell)
+            if m is None:
+                break
+            values.append(float(m.group(1)))
+        if len(values) == 3:
+            rows.append((cells[0], values))
     return rows
 
 
@@ -129,3 +187,92 @@ def test_the_papers_abstract_quotes_the_tables_numbers():
     assert f"{tshopo.f1['adabn']:.3f}" in abstract
     assert f"{mean(s.f1['ndvi'] for s in SITES):.3f}" in abstract
     assert f"{mean(s.f1['adabn'] for s in SITES):.3f}" in abstract
+
+
+def test_the_papers_own_table_matches_the_results_file():
+    """paper/paper.md keeps a second copy of the eight rows, with the intervals.
+    Both halves have to agree with results_summary.md or the paper and the
+    repository tell a reader different things."""
+    rows = _paper_table_rows()
+    assert len(rows) == len(SITES), "expected one row per site in paper Table 1"
+    for site, (name, cells) in zip(SITES, rows):
+        assert _plain(name) == _plain(site.name), \
+            f"paper Table 1 row {name!r} is not {site.name!r}"
+        for method, (f1, ci) in zip(METHODS, cells):
+            assert f1 == pytest.approx(site.f1[method], abs=1e-9), \
+                f"{name}/{method} differs between paper.md and results_summary.md"
+            assert ci == site.ci[method], \
+                f"{name}/{method} interval differs between paper.md and results_summary.md"
+
+
+def test_the_papers_mean_row_is_the_mean_of_its_own_table():
+    """Its cells read 'mean +/- sd', so they are parsed apart from the site rows."""
+    line = next(ln for ln in PAPER.read_text(encoding="utf-8").splitlines()
+                if "mean" in ln.lower() and ln.strip().startswith("|"))
+    quoted = re.findall(r"(\d+\.\d+)\s*\u00b1\s*(\d+\.\d+)", line)
+    assert len(quoted) == len(METHODS), f"could not read the mean row: {line!r}"
+    for method, (m, sd) in zip(METHODS, quoted):
+        values = [s.f1[method] for s in SITES]
+        assert float(m) == pytest.approx(mean(values), abs=5e-4)
+        # The sds come from the run's four-decimal values, so the CNN one reads
+        # 0.168 where the published three-decimal table recomputes to 0.167.
+        assert abs(float(sd) - sample_sd(values)) <= 0.0015
+
+
+def test_the_latex_table_matches_the_results_file():
+    """And a third copy in paper/paper.tex, which is what would be submitted."""
+    rows = _latex_table_rows()
+    site_rows = [r for r in rows if "mean" not in r[0].lower()]
+    assert len(site_rows) == len(SITES)
+    for site, (name, values) in zip(SITES, site_rows):
+        assert _plain(name) == _plain(site.name), \
+            f"paper.tex row {name!r} is not {site.name!r}"
+        for method, value in zip(METHODS, values):
+            assert value == pytest.approx(site.f1[method], abs=1e-9), \
+                f"{name}/{method} differs between paper.tex and results_summary.md"
+
+
+WILCOXON_PAIRS = (("adabn", "cnn"), ("adabn", "ndvi"), ("cnn", "ndvi"))
+
+
+def _wilcoxon(a, b):
+    stats = pytest.importorskip("scipy.stats")
+    return stats.wilcoxon([s.f1[a] for s in SITES], [s.f1[b] for s in SITES])
+
+
+@pytest.mark.parametrize("pair,quoted", list(zip(WILCOXON_PAIRS,
+                                                 ("0.31", "0.20", "0.055"))))
+def test_the_wilcoxon_p_values_follow_from_the_per_site_values(pair, quoted):
+    """The across-site comparison the paper reports. p=0.055 carries the claim
+    that the plain CNN trails NDVI, so it has to be the arithmetic of the table
+    and not a number somebody remembers."""
+    _, p = _wilcoxon(*pair)
+    places = len(quoted.split(".")[1])
+    assert f"{p:.{places}f}" == quoted, \
+        f"{pair[0]} vs {pair[1]} recomputes to p={p:.4f}, documents quote {quoted}"
+    assert f"p={quoted}" in RESULTS_MD.read_text(encoding="utf-8")
+
+
+def test_no_document_quotes_a_p_value_the_table_does_not_give():
+    """The check above would still pass if a second, wrong p-value were sitting
+    somewhere else in the prose. This one reads every p-value in every document
+    and insists the table produces it."""
+    allowed = set()
+    for a, b in WILCOXON_PAIRS:
+        _, p = _wilcoxon(a, b)
+        allowed |= {f"{p:.2f}", f"{p:.3f}"}
+
+    quoted = set()
+    for path in (README, PAPER, PAPER_TEX, RESULTS_MD):
+        quoted |= set(re.findall(r"p=(\d\.\d+)", path.read_text(encoding="utf-8")))
+    assert quoted, "the documents quote no p-value at all"
+    assert quoted <= allowed, \
+        f"quoted but not reproducible from the table: {sorted(quoted - allowed)}"
+
+
+def test_the_cnn_versus_ndvi_statistic_is_the_published_w_of_4():
+    stats = pytest.importorskip("scipy.stats")
+    w, _ = stats.wilcoxon([s.f1["cnn"] for s in SITES], [s.f1["ndvi"] for s in SITES])
+    assert w == 4
+    assert "W=4" in RESULTS_MD.read_text(encoding="utf-8")
+    assert "p=0.055" in README.read_text(encoding="utf-8")
