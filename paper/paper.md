@@ -190,6 +190,6 @@ The author declares no competing interests. This work received no external fundi
 
 ---
 
-*Figures.* Figure 1: EuroSAT confusion matrix (`confusion_matrix.png`). Figure 2: cross-biome F1 comparison with block-bootstrap CIs (`multisite_f1_comparison.png`). Per-site change maps in `ml-data/deforestation/multi/`.
+*Figures.* Figure 1: EuroSAT confusion matrix (`paper/figures/confusion_matrix.png`). Figure 2: cross-biome F1 comparison with block-bootstrap CIs (`paper/figures/multisite_f1_comparison.png`). Per-site change maps in `ml-data/deforestation/multi/`.
 
 *Reproducibility:* code, configuration, and figures live in this repository. The dataset and checkpoints regenerate via `download_data.py`, `python -m src.train`, and `python -m src.train_ms`. The multi-site evaluation runs as `python -m deforestation.run_all_sites` (add `--rescore` to recompute scores from existing masks); composite diagnostics run as `python -m deforestation.diagnose_composites`. Full numerical tables are in `paper/results_summary.md`.

@@ -213,7 +213,7 @@ work on a different question, unfinished, and not part of the result above:
   would help.
 - A ninth site, Kalimantan, was downloaded and then excluded: the only 2016 composite
   obtainable through persistent cloud needed a 65% cloud filter and is not radiometrically
-  comparable to 2024. It is flagged `exclude` in `sites.py` rather than quietly dropped.
+  comparable to 2024. It is flagged `exclude` in `deforestation/sites.py` rather than quietly dropped.
 
 ## Sources
 

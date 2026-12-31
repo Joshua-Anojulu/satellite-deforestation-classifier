@@ -1,5 +1,10 @@
 # Research Paper Scaffold
 
+> **Superseded.** This is the empty scaffold I started from, placeholders and all.
+> The paper that came out of it is `paper.md` (and `paper.tex`), and it asks a
+> different question from the one sketched here: it ended up a cross-biome
+> robustness study rather than a single-site demonstration. Kept for the record.
+
 Working title: *A Lightweight Transfer-Learning Approach to Sentinel-2 Land-Cover
 Classification for Reproducible Deforestation Detection*
 
