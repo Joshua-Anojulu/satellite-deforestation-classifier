@@ -32,8 +32,10 @@ which needs a free Copernicus account and about a day.
 
 What is checkable without any of that:
 
-- The confusion matrix picture is the raw count matrix. 2,653 of 2,700 held-out images
-  correct is 98.26%, and the Forest row gives recall 0.997. Both follow from the picture.
+- Both confusion matrix pictures are raw count matrices, so the classifier numbers can be
+  re-derived by adding them up: 2,653 of 2,700 for the RGB model (98.26%, macro-F1 0.982,
+  Forest recall 0.997) and 2,652 of 2,700 for the 13-band one (98.22%). The difference
+  between the two models is one image.
 - Every aggregate in this README is re-derived from the per-site table by
   `tests/test_published_numbers.py`: the means, the sample standard deviations, the
   win tally, and the Wilcoxon p-values. If a number here ever drifts from
