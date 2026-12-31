@@ -46,8 +46,10 @@ What is checkable without any of that:
   `paper/paper.md` with its intervals, and the one in `paper/paper.tex` to
   `paper/results_summary.md`, so if any of the four drifts from the others the suite
   fails.
-- The scoring arithmetic, the Forest to non-Forest rule, the radiometric match and the
-  block bootstrap all have tests that run in two seconds.
+- The rules themselves, in two seconds: how a square becomes reference loss (the
+  25% fraction, the half-open year window, the read window into the Hansen tile), the
+  scoring arithmetic, the Forest to non-Forest rule, the radiometric match and the block
+  bootstrap. I broke each of those on purpose once and watched a test fail.
 
 Numbers measured during the work but not archived as files, and so not checkable here, are
 the per-site figures themselves, the "72% of a rainforest scene read as water" measurement,
@@ -93,7 +95,7 @@ git clone https://github.com/Joshua-Anojulu/satellite-deforestation-classifier
 cd satellite-deforestation-classifier
 uv venv && source .venv/bin/activate     # .venv\Scripts\activate on Windows
 uv pip install -r requirements-dev.txt   # no torch, about 30 seconds
-pytest -q                                # 442 pass, 19 skip on Linux, about 90 seconds
+pytest -q                                # 447 pass, 19 skip on Linux, about 90 seconds
 python tools/plot_transfer_gap.py        # redraws the figure above, byte for byte
 ```
 

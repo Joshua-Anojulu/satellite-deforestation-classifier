@@ -63,7 +63,7 @@ def main():
     ax.set_ylabel("F1 vs Global Forest Watch (loss-frac ≥ 25%)")
     ax.set_ylim(0, 0.85)
     ax.set_title("Cross-biome deforestation detection: CNN vs AdaBN vs NDVI baseline\n"
-                 "(bars = F1, whiskers = 95% bootstrap CI)", fontsize=11)
+                 "(bars = F1, whiskers = 95% block-bootstrap CI)", fontsize=11)
     ax.legend(frameon=False, ncol=3, loc="upper center", fontsize=9)
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(axis="y", color="#e6e6e6", lw=0.8)
