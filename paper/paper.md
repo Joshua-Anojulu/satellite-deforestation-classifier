@@ -87,7 +87,7 @@ As a non-learning reference we compute NDVI = (NIR − Red)/(NIR + Red) per pixe
 
 ### 3.1 Classification, and a multispectral null result
 
-The RGB classifier reaches 98.26% test accuracy on 2,700 held-out images (best validation 98.52%, macro-F1 0.982). Every per-class F1 clears 0.97, and Forest recall hits 0.997, which is what the downstream task depends on (Figure 1). The 13-band model reaches 98.22% (macro-F1 0.981). Ten extra spectral bands buy nothing. RGB saturates EuroSAT, and that null result justifies the RGB-only deforestation pipeline.
+The RGB classifier reaches 98.26% test accuracy on 2,700 held-out images (best validation 98.52%, macro-F1 0.982). The weakest class is PermanentCrop at F1 0.969; the other nine clear 0.97. Forest recall hits 0.997, which is what the downstream task depends on (Figure 1). The 13-band model reaches 98.22% (macro-F1 0.981). Ten extra spectral bands buy nothing. RGB saturates EuroSAT, and that null result justifies the RGB-only deforestation pipeline.
 
 ### 3.2 Radiometric shift is real and correctable
 

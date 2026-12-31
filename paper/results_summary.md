@@ -20,7 +20,8 @@ Dates: dry-season composites **2016 vs 2024** (Sentinel-2 L2A, Copernicus Data S
 ## Part 1 - EuroSAT land-cover classifier
 - Model: ResNet50 (ImageNet) transfer learning, two-phase (head then fine-tune).
 - **Test accuracy: 98.26%** (2,700 held-out images); best val 98.52%; macro-F1 0.982.
-- Per-class F1 all >= 0.97. Forest recall **0.997** (critical for deforestation step).
+- Weakest per-class F1 is PermanentCrop at 0.969; the other nine are >= 0.97.
+  Forest recall **0.997** (critical for deforestation step).
 - Main confusions: River->Highway (7), green-cover overlap (Herb/AnnualCrop/Pasture),
   Industrial<->Residential. Figure: paper/figures/confusion_matrix.png.
 

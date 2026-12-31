@@ -200,9 +200,9 @@ and score the resulting mask against GFW on the same footing as the CNN.
 \section{Results}
 \subsection{Classification and a Multispectral Null Result}
 The RGB classifier reaches 98.26\% test accuracy on 2700 held-out images (best
-validation 98.52\%, macro-F1 0.982). Every per-class F1 clears 0.97, and Forest
-recall hits 0.997, which is what the downstream task depends on
-(Fig.~\ref{fig:cm}). The 13-band model reaches 98.22\% (macro-F1 0.981). Ten extra
+validation 98.52\%, macro-F1 0.982). The weakest class is PermanentCrop at F1
+0.969; the other nine clear 0.97. Forest recall hits 0.997, which is what the
+downstream task depends on (Fig.~\ref{fig:cm}). The 13-band model reaches 98.22\% (macro-F1 0.981). Ten extra
 spectral bands buy nothing. RGB saturates EuroSAT, and that null result justifies
 the RGB-only deforestation pipeline.
 
@@ -299,7 +299,9 @@ cleanly. We claim biome-dependence and robustness, and we do not claim a winning
 method.
 
 \begin{table}[!t]
-\caption{Per-site F1 vs GFW (loss-frac $\geq$25\%), 95\% block-bootstrap CI.}
+\caption{Per-site F1 vs GFW (loss-frac $\geq$25\%). The 95\% block-bootstrap
+intervals are quoted in the text and listed in full in
+\texttt{paper/results\_summary.md}.}
 \label{tab:crossbiome}
 \centering
 \begin{tabular}{llccc}
