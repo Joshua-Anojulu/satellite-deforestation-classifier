@@ -7,6 +7,15 @@ region checkpoints.  These tests drive it the way production does.
 
 from __future__ import annotations
 
+import sys
+
+import pytest
+
+# forecast.content_store is built on Windows file APIs (msvcrt locking, CreateFile
+# share modes, reparse-point checks) and does not import elsewhere. See README.
+if sys.platform != "win32":
+    pytest.skip("forecast/ needs Windows file APIs", allow_module_level=True)
+
 import json
 from pathlib import Path
 

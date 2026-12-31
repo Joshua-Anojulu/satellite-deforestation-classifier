@@ -18,6 +18,15 @@ gets a complete validated DAG or a hard error -- never a partial read.
 
 from __future__ import annotations
 
+import sys
+
+import pytest
+
+# forecast.content_store is built on Windows file APIs (msvcrt locking, CreateFile
+# share modes, reparse-point checks) and does not import elsewhere. See README.
+if sys.platform != "win32":
+    pytest.skip("forecast/ needs Windows file APIs", allow_module_level=True)
+
 import os
 import subprocess
 import sys

@@ -346,6 +346,8 @@ def test_frozen_pin_drives_release_and_per_tile_checksum_verification(tmp_path):
     assert failed.stdout_bytes == failed.stderr_bytes == 0
 
 
+@pytest.mark.skipif(sys.platform != "win32",
+                    reason="asserts Windows Job Object containment")
 def test_grandchild_cannot_escape_the_job_object(tmp_path):
     """A detached grandchild is still killed with the tree.
 

@@ -9,9 +9,15 @@ authoritative vintage.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
+
+#: read_provenance() reaches forecast.osm_pipeline, which imports the Windows-only
+#: content_store. The survey tests below need no such import and run anywhere.
+windows_only = pytest.mark.skipif(
+    sys.platform != "win32", reason="reaches forecast.content_store (Windows file APIs)")
 
 from forecast.osm_provenance import (
     ABSENT,
@@ -102,6 +108,7 @@ def test_the_survey_counts_authoritative_regions():
     assert document["origins_without_authority"] == ["2020"]
 
 
+@windows_only
 def test_reading_a_real_extract_header(tmp_path):
     """A written PBF carries no replication timestamp, which must read as ABSENT.
 
@@ -125,6 +132,7 @@ def test_reading_a_real_extract_header(tmp_path):
     assert result.generator, "the generator field is still recorded"
 
 
+@windows_only
 def test_an_unreadable_file_raises_rather_than_reporting_absent(tmp_path):
     """A corrupt file is a different failure from an empty field."""
 
