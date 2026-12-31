@@ -276,3 +276,29 @@ def test_the_cnn_versus_ndvi_statistic_is_the_published_w_of_4():
     assert w == 4
     assert "W=4" in RESULTS_MD.read_text(encoding="utf-8")
     assert "p=0.055" in README.read_text(encoding="utf-8")
+
+
+def test_the_site_registry_holds_the_eight_evaluated_sites_and_the_one_excluded():
+    """'eight frontiers' is a claim about deforestation/sites.py, not only about
+    the table. Nine sites are registered; Kalimantan is flagged out on data-quality
+    grounds and the documents say so rather than dropping it quietly."""
+    from deforestation.sites import SITES
+
+    evaluated = [k for k, v in SITES.items() if not v.get("exclude")]
+    excluded = [k for k, v in SITES.items() if v.get("exclude")]
+    assert len(evaluated) == len(SITES) - 1 == 8
+    assert excluded == ["kalimantan"]
+    for path in (README, PAPER, RESULTS_MD):
+        assert "Kalimantan" in path.read_text(encoding="utf-8"), \
+            f"{path.name} does not mention the site that was left out"
+
+
+def test_every_evaluated_site_pins_a_hansen_tile():
+    """The reference is only as good as the tile it reads, so each site names one."""
+    from deforestation.sites import SITES
+
+    for key, site in SITES.items():
+        assert site["gfc_tile"], f"{key} has no GFC tile"
+        assert set(site["bbox"]) == {"west", "south", "east", "north"}
+        assert site["bbox"]["west"] < site["bbox"]["east"]
+        assert site["bbox"]["south"] < site["bbox"]["north"]

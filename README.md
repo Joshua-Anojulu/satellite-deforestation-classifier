@@ -51,9 +51,19 @@ What is checkable without any of that:
   scoring arithmetic, the Forest to non-Forest rule, the radiometric match and the block
   bootstrap. I broke each of those on purpose once and watched a test fail.
 
-Numbers measured during the work but not archived as files, and so not checkable here, are
-the per-site figures themselves, the "72% of a rainforest scene read as water" measurement,
-and the composite quality diagnostics.
+Measured during the work, never archived as a file, and so not checkable here:
+
+- the per-site numbers themselves, including the detection and reference counts quoted
+  below and the bootstrap intervals;
+- the adaptation ablation (AdaBN recovering 99.2% of the lost accuracy, moment matching
+  28.4%), which ran on shifted EuroSAT images;
+- the "72% of a rainforest scene read as water" measurement and the composite quality
+  diagnostics;
+- the 1.9 times measured at Tshopo for how much the naive bootstrap understates the
+  intervals.
+
+Those come from `paper/results_summary.md`, which is the record that was kept of the runs.
+The tests hold every document to it; they cannot vouch for the runs.
 
 ## The eight sites
 
@@ -95,7 +105,7 @@ git clone https://github.com/Joshua-Anojulu/satellite-deforestation-classifier
 cd satellite-deforestation-classifier
 uv venv && source .venv/bin/activate     # .venv\Scripts\activate on Windows
 uv pip install -r requirements-dev.txt   # no torch, about 30 seconds
-pytest -q                                # 447 pass, 19 skip on Linux, about 90 seconds
+pytest -q                                # 449 pass, 19 skip on Linux, about 90 seconds
 python tools/plot_transfer_gap.py        # redraws the figure above, byte for byte
 ```
 
