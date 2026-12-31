@@ -1,38 +1,54 @@
-# Satellite Land-Cover Classifier & Deforestation Detector
+# Satellite deforestation classifier
 
-A lightweight, reproducible pipeline that fine-tunes **ResNet50** (ImageNet) on the
-**EuroSAT** Sentinel-2 dataset, then applies the classifier to two-date Sentinel-2
-imagery to **detect deforestation**, validated against **Global Forest Watch** across
-**eight frontiers in three biomes** — with a **label-free domain adaptation (AdaBN)** and
-a classical **NDVI baseline** for a fair, rigorous comparison.
+I take two free satellite pictures of the same piece of forest, one from 2016 and one
+from 2024, and ask an image classifier which 640 m squares stopped being forest. Then I
+check its answers against Global Forest Watch, the public record of where trees were
+really lost. I ran that at eight clearing fronts in Brazil, Bolivia, Paraguay, Indonesia
+and the Congo Basin.
 
-Trains locally on a single consumer GPU in ~20 minutes. No Google Colab required.
+The classifier scores **98.3% on EuroSAT**, the European benchmark it was trained on. On
+the eight real sites it agrees with the public record at **F1 0.17** on average. An NDVI
+index, a subtraction of two colour bands with nothing learned in it, scores **0.34** on
+the same squares. At three of the eight sites the classifier finds nothing usable at all.
 
-> **TL;DR of the science:** benchmark accuracy (98%) does not transfer for free. The
-> classifier collapses out of biome (Congo Basin, F1 0.001), a domain-shift failure on a
-> composite our diagnostics show to be clean, and a label-free **AdaBN** pass rescues it
-> (F1 0.001 to 0.397). Across biomes, robustness beats peak in-biome F1.
+![Dot plot of F1 against Global Forest Watch at eight deforestation frontiers. Three dots per site: ResNet50 with no adaptation, ResNet50 with AdaBN, and an NDVI difference. The plain ResNet50 sits at 0.00 at Tshopo, Mai-Ndombe and Gran Chaco. Across the eight sites the means are 0.17 for the plain ResNet50, 0.25 with AdaBN and 0.34 for NDVI.](docs/transfer-gap.png)
 
-![Python](https://img.shields.io/badge/python-3.14-blue)
-![PyTorch](https://img.shields.io/badge/PyTorch-2.12%20%2B%20CUDA-ee4c2c)
-![EuroSAT test acc](https://img.shields.io/badge/EuroSAT%20test%20acc-98.26%25-brightgreen)
-![License](https://img.shields.io/badge/license-MIT-lightgrey)
+That gap is what this repository is about. A benchmark number does not travel, and here is
+one case measured end to end instead of asserted.
 
-## Results at a glance
+The one repair that works costs no labels and no retraining. Recomputing the BatchNorm
+running statistics on each target scene before classifying it (AdaBN) lifts every
+collapsed site off zero: Tshopo goes from F1 0.001 to 0.397, with bootstrap intervals that
+do not overlap. It gives the steadiest detector of the three without giving the strongest.
+The NDVI baseline has the highest mean and still breaks on its own, finding 2 of 383 loss
+cells at Santa Cruz.
 
-**Land-cover classifier:** 98.26% test accuracy (2,700 held-out images), macro-F1 0.982,
-all per-class F1 ≥ 0.97, Forest recall 0.997.
+## What you can check here, and what you cannot
 
-![Confusion matrix](paper/figures/confusion_matrix.png)
+The multi-site run writes `multi_site_results.json` next to the Sentinel-2 composites,
+which are tens of gigabytes and sit outside the repository. **That file is not committed,
+so the per-site numbers below cannot be re-derived here without re-running the pipeline**,
+which needs a free Copernicus account and about a day.
 
-**RGB vs 13-band multispectral:** a multispectral ResNet50 scores **98.22%** — no gain over
-RGB. The extra spectral bands don't help; RGB already saturates EuroSAT (justifying the
-RGB-only deforestation pipeline).
+What is checkable without any of that:
 
-**Cross-biome deforestation detection vs Global Forest Watch** (Hansen GFC-2024, 2016 to 2024,
-finer grid). Three detectors go head to head: CNN, CNN+AdaBN (domain-adapted), and an NDVI
-baseline, across **8 frontiers / 3 biomes**, each carrying a 95% block-bootstrap CI (F1 at
-GFW loss-frac ≥ 25%):
+- The confusion matrix picture is the raw count matrix. 2,653 of 2,700 held-out images
+  correct is 98.26%, and the Forest row gives recall 0.997. Both follow from the picture.
+- Every aggregate in this README is re-derived from the per-site table by
+  `tests/test_published_numbers.py`: the means, the sample standard deviations, the
+  win tally, and the Wilcoxon p-values. If a number here ever drifts from
+  `paper/results_summary.md`, the suite fails.
+- The scoring arithmetic, the Forest to non-Forest rule, the radiometric match and the
+  block bootstrap all have tests that run in two seconds.
+
+Numbers measured during the work but not archived as files, and so not checkable here, are
+the per-site figures themselves, the "72% of a rainforest scene read as water" measurement,
+and the composite quality diagnostics.
+
+## The eight sites
+
+F1 against Global Forest Watch, counting a square as lost when at least 25% of its
+30 m pixels are lost in the Hansen record (GFC-2024-v1.12, 2016 to 2024).
 
 | Site | Biome | CNN | CNN+AdaBN | NDVI |
 |---|---|---|---|---|
@@ -46,118 +62,150 @@ GFW loss-frac ≥ 25%):
 | Gran Chaco | Dry forest | 0.000 | 0.100 | **0.392** |
 | **mean ± sd** | | 0.169 ± 0.168 | 0.250 ± 0.130 | **0.337 ± 0.213** |
 
-![Cross-biome comparison](paper/figures/multisite_f1_comparison.png)
+Each per-site F1 carries a 95% block bootstrap interval, listed in
+`paper/results_summary.md`. Squares overlap by half (64 px patches on a 32 px stride), so
+the bootstrap resamples 2x2 blocks of squares rather than single ones. The naive
+independent bootstrap reports intervals about 1.9 times too narrow, measured at Tshopo.
+The spreads come from the run's four-decimal values, so recomputing the CNN one from the
+three decimals printed here gives 0.167 rather than 0.168.
 
-No method dominates across biomes, and each one fails somewhere for a reason we can name. The
-plain CNN is bimodal: it collapses at 3 of 8 sites (both Congo sites and Gran Chaco return zero
-or all-wrong detections, a reproducible domain shift) yet scores its best in-domain at Mato
-Grosso (0.479). AdaBN clears every collapse without labels and gives the steadiest detector
-(lowest spread). NDVI takes the highest mean F1 and still breaks on its own, winning Gran Chaco
-dry forest and collapsing at Santa Cruz. Across sites the plain CNN trails NDVI at the edge of
-significance (Wilcoxon p=0.055); no other pair separates.
+No method wins everywhere, and each one fails somewhere I can name. The plain CNN is
+bimodal: it collapses at both Congo sites and at Gran Chaco, and scores its best at Mato
+Grosso (0.479), a mechanised soy frontier with large clean clearings, the closest thing in
+the set to EuroSAT's own imagery. NDVI takes the highest mean and wins five sites, then
+collapses in Chiquitano dry forest where the absolute 0.2-drop rule has no range to work
+in. Across sites the plain CNN trails NDVI at the edge of significance (Wilcoxon p=0.055,
+n=8); no other pair separates. Eight sites is too few for the across-site tests to say
+much, which is why the per-site intervals carry the argument.
 
-Cells overlap by half (64 px patches on a 32 px stride), so the intervals resample 2×2 cell
-blocks rather than individual cells. A naive i.i.d. cell bootstrap reports intervals about
-1.9× too narrow.
+## Run it
 
-## Key finding: radiometric domain shift
+```bash
+git clone https://github.com/Joshua-Anojulu/satellite-deforestation-classifier
+cd satellite-deforestation-classifier
+uv venv && uv pip install -r requirements-dev.txt   # no torch, about 30 seconds
+pytest -q                                            # 419 pass, 19 skip on Linux, about a minute
+python tools/plot_transfer_gap.py                    # redraws the figure above
+```
 
-A 98%-accurate classifier produced **garbage** on real imagery — 72% of a rainforest scene
-labeled "water" — because EuroSAT's training images are radiometrically different (hazier,
-blue-cast) from modern atmospherically-corrected Sentinel-2 L2A. Per-channel **moment
-matching** (rescaling each scene's channel mean/std to EuroSAT's) fixes it. This is the
-single most important step for valid results and a concrete demonstration that benchmark
-accuracy does not transfer for free.
+That is the whole of what runs without data. Training needs `requirements.txt` as well
+(torch and torchvision), EuroSAT (about 90 MB, fetched by `download_data.py`), and about
+20 minutes on an RTX 4060 laptop GPU:
 
-## What's corrected vs. typical EuroSAT tutorials
+```bash
+python download_data.py
+python -m src.train           # two phases: head only, then fine-tune
+python -m src.evaluate        # test metrics + paper/figures/confusion_matrix.png
+```
 
-| Common tutorial issue | Fix here |
+The deforestation side needs a free [Copernicus Data Space](https://dataspace.copernicus.eu)
+account for the Sentinel-2 imagery:
+
+```bash
+python -m deforestation.download_sites       # two dates per site, RGB + NIR
+python -m deforestation.diagnose_composites  # cloud, nodata and NDVI per scene
+python -m deforestation.run_all_sites        # CNN / AdaBN / NDVI, scored vs GFW
+python -m deforestation.plot_multisite       # paper/figures/multisite_f1_comparison.png
+```
+
+Large files default to `C:\Users\josha\ml-data`, the machine this was written on. Set
+`SATCLF_DATA_ROOT` (and `RISK_DATA_ROOT` for `risk/`) to put them anywhere else.
+
+## How it works
+
+**Classifier.** ResNet50 with ImageNet weights, final layer swapped for 10 classes, trained
+on EuroSAT RGB in two phases: head only for 10 epochs at lr 1e-3, then everything for 8
+epochs at 1e-4. Seeded 80/10/10 split, batch 64, mixed precision, best checkpoint by
+validation accuracy. 98.26% test accuracy on 2,700 held-out images, macro-F1 0.982. The
+weakest class is PermanentCrop at F1 0.969; the rest are above 0.97. A 13-band
+multispectral version of the same model scores 98.22%, so the ten extra bands buy nothing
+and the deforestation pipeline stays on RGB.
+
+![EuroSAT confusion matrix, 10 by 10, 2,700 test images, 2,653 on the diagonal. The largest off-diagonal entry is 7 rivers read as highways.](paper/figures/confusion_matrix.png)
+
+**The step that makes it work at all.** EuroSAT was built from hazier, less corrected
+Sentinel-2 imagery, global RGB mean around (86, 97, 103) with a blue cast. A plain render
+of modern Level-2A reflectance looks nothing like that to the model, and it labelled most
+of a Rondônia rainforest scene as water. Rescaling each channel of each scene so its mean
+and standard deviation match EuroSAT's fixes it. Both dates are matched to the same
+reference, which also puts them on a common radiometry so the change between them is not
+an artefact of the render. Compositing gaps are excluded from the statistics, or a gappy
+scene pulls its own match toward black.
+
+**Change detection.** Each date is tiled into 64 px (640 m) georeferenced squares on a
+32 px stride, classified, and a square is flagged when it was Forest in 2016 and one of
+AnnualCrop, Pasture, PermanentCrop, Industrial or Residential in 2024. SeaLake and River
+are deliberately not targets: forest read as water is the known failure mode, and counting
+it as clearing would manufacture detections. `--min-conf` gates both dates on softmax
+confidence for a higher-precision alert mode.
+
+**Scoring.** The Hansen lossyear tile is streamed from Google Storage, read only over the
+scene's window, and aggregated onto the same square grid. A square counts as reference loss
+when at least `f` of its 30 m pixels record loss in the half-open window (2016, 2024].
+Half-open because the 2016 composite is a June to September median, so clearing labelled
+2016 is already partly visible in it. The cost is that late-2016 clearing is invisible in A
+and absent from the reference, and a detector that catches it is charged a false positive.
+
+**Adaptation.** AdaBN puts every BatchNorm layer into cumulative-average mode, runs the
+target scene's patches through the model once with no labels, and keeps the resulting
+statistics. In a controlled ablation on shifted EuroSAT test images it recovered 99.2% of
+the accuracy lost to a nonlinear radiometric shift, against 28.4% for moment matching and
+nothing at all for histogram matching.
+
+## What is corrected against the usual EuroSAT tutorial
+
+| Common issue | What is here |
 |---|---|
-| `ImageFolder(transform=...)` then `random_split` leaks augmentation into val/test | Per-split transforms (`src/data.py`) |
-| Deprecated `resnet50(pretrained=True)` | `weights=ResNet50_Weights.DEFAULT` |
-| No fixed seed (irreproducible) | `set_seed()` + seeded split (seed 42) |
-| Early stopping described but best model never saved | Best-checkpoint-by-val-accuracy |
-| Retired `scihub.copernicus.eu` for imagery | Copernicus **Data Space** (openEO) |
-| Naive Sentinel-2 render → forest misclassified as water | Radiometric **moment matching** |
+| `ImageFolder(transform=...)` then `random_split` leaks augmentation into val and test | per-split transforms in `src/data.py` |
+| deprecated `resnet50(pretrained=True)` | `weights=ResNet50_Weights.DEFAULT` |
+| no fixed seed | `set_seed()` and a seeded split, seed 42 |
+| early stopping described, best model never saved | best checkpoint by validation accuracy |
+| retired `scihub.copernicus.eu` for imagery | Copernicus Data Space through openEO |
+| naive Sentinel-2 render, forest read as water | per-channel moment matching |
+| i.i.d. bootstrap over overlapping squares | 2x2 block bootstrap |
 
-## Repository layout
+## What is in here
 
 ```
-config.py              Central paths + hyper-parameters + class names
-download_data.py       Fetch + arrange EuroSAT (~90 MB)
-src/
-  data.py / data_ms.py     Seeded split + per-split transforms (RGB / 13-band)
-  model.py / model_ms.py   ResNet50 transfer model (RGB / multispectral conv1 inflation)
-  train.py / train_ms.py   Two-phase training (freeze head -> fine-tune)
-  evaluate.py / evaluate_ms.py  Test metrics + confusion matrix
-  utils.py                 Seeding / device helpers
-deforestation/
-  sites.py             Registry of 5 study areas (bbox + Hansen GFC tile + biome)
-  download_sentinel.py Single two-date Sentinel-2 grab via Copernicus (openEO)
-  download_sites.py    Batch RGB+NIR composite download for all sites
-  diagnose_composites.py  Per-scene data-quality diagnostics (cloud/nodata/NDVI)
-  patchify.py          Georeferenced 64x64 tiling + EuroSAT moment-matching
-  classify_patches.py  Per-patch classification -> grid (--adabn domain adaptation)
-  change_detection.py  Forest -> non-Forest change map + event list
-  ndvi_baseline.py     NDVI-difference baseline (per-scene Otsu threshold)
-  validate_gfw.py      Validate vs Hansen Global Forest Change
-  run_all_sites.py     Full multi-site eval: CNN/AdaBN/NDVI + block-bootstrap CIs + Wilcoxon
-                       (--rescore reuses existing masks, re-scores only)
-  plot_multisite.py    Cross-biome comparison figure
-experiments/
-  da_ablation.py       Controlled domain-adaptation ablation (moment/hist/AdaBN)
-paper/
-  paper.md / paper.tex Full research-paper draft (Markdown + IEEE LaTeX)
-  results_summary.md   All numerical results (6 parts)
-  figures/             Confusion matrices + change maps + cross-biome comparison
+config.py              paths, hyper-parameters, class names
+download_data.py       fetch and arrange EuroSAT
+src/                   the classifier: data, model, train, evaluate (RGB and 13-band)
+deforestation/         sites.py, patchify, classify_patches, change_detection,
+                       ndvi_baseline, validate_gfw, run_all_sites, plot_multisite
+experiments/           da_ablation.py, the controlled domain-adaptation comparison
+tools/                 results_table.py and plot_transfer_gap.py (the figure above)
+tests/                 scoring, detector rules, and the published-number checks
+paper/                 paper.md, paper.tex, results_summary.md, figures/
 ```
 
-## Setup
+Two further packages are companion work in progress, not part of the result above:
 
-```powershell
-python -m venv .venv ; .\.venv\Scripts\Activate.ps1
-# CUDA build matching the GPU driver (CUDA <= 12.7 -> cu126):
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
-pip install scikit-learn matplotlib seaborn numpy pandas tqdm rasterio openeo
-```
+- `risk/` is a within-frontier deforestation-risk study, following `PLAN.md`. Its 35 tests
+  pass. The study itself is not finished and has no published numbers.
+- `forecast/` is an OpenStreetMap and Hansen ingestion layer for the same study. It is
+  built on Windows file APIs and does not import on Linux or macOS; those tests skip
+  themselves. On Windows all of them run.
 
-## Run
+The uppercase `*-PLAN.md` and `*-REVIEW-LOG.md` files at the root are my working notes for
+those two packages. They are long and they are not documentation.
 
-```powershell
-python download_data.py          # one-time EuroSAT download
-python -m src.train              # two-phase training -> best checkpoint
-python -m src.evaluate           # test metrics + confusion_matrix.png
+## What this does not do
 
-python -m src.train_ms          # optional: 13-band multispectral variant
-python -m src.evaluate_ms        # multispectral test metrics
+- 640 m squares cannot see small or linear clearings, which holds recall down everywhere.
+- Eight sites give the across-site tests almost no power.
+- The NDVI baseline uses an absolute drop rule, which is the textbook one and is unfair in
+  low-NDVI dry forest. A relative rule would be a fairer comparison.
+- AdaBN adapts only BatchNorm statistics, and it over-detects at Mai-Ndombe (1,626
+  detections against 570 reference squares). An "adapt only when the shift is large" gate
+  would help.
+- A ninth site, Kalimantan, was downloaded and then excluded: the only 2016 composite
+  obtainable through persistent cloud needed a 65% cloud filter and is not radiometrically
+  comparable to 2024. It is flagged `exclude` in `sites.py` rather than quietly dropped.
 
-# Deforestation (needs a free Copernicus Data Space account):
-python -m deforestation.download_sites          # batch download all 5 sites (RGB+NIR)
-python -m deforestation.diagnose_composites     # data-quality check
-python -m deforestation.run_all_sites           # full CNN/AdaBN/NDVI eval + stats + CIs
-python -m deforestation.plot_multisite          # cross-biome comparison figure
-
-# ...or a single scene, step by step:
-python deforestation/patchify.py <scene_A.tif> patches_A.npz --stride 32
-python deforestation/classify_patches.py patches_A.npz grid_A.npz --adabn
-python deforestation/change_detection.py grid_A.npz grid_B.npz out/change
-python -m deforestation.validate_gfw out/change_mask.npz --year-a 2016 --year-b 2024
-```
-
-## Limitations
-
-European training imagery applied to the tropics (domain shift — severe out-of-biome, e.g.
-Congo Basin; mitigated by moment matching + AdaBN); n=8 sites limits across-site statistical
-power; 640 m patches miss small/linear clearings (caps recall); the NDVI baseline uses an
-absolute-drop rule (unfair in dry forest); AdaBN adapts only BatchNorm statistics. See
-`paper/paper.md` §4 for full discussion.
-
-## Citation / data sources
+## Sources
 
 - EuroSAT: Helber et al., *IEEE JSTARS*, 2019.
-- Forest-loss reference: Hansen et al., *Science*, 2013 (Global Forest Watch).
+- Forest-loss reference: Hansen et al., *Science*, 2013, through Global Forest Watch.
 - Imagery: Copernicus Sentinel-2 (ESA), via the Copernicus Data Space Ecosystem.
 
-## License
-
-MIT (see `LICENSE`).
+MIT licensed, see `LICENSE`.

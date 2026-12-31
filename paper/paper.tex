@@ -404,8 +404,11 @@ figure here, is at
 \url{https://github.com/Joshua-Anojulu/satellite-deforestation-classifier} under the
 MIT license. Checkpoints and intermediate composites run to several gigabytes, so we
 do not archive them; the scripts regenerate them from the public sources above. The
-aggregate results file, holding every per-site metric, confidence interval, and test
-statistic in Table~\ref{tab:crossbiome}, ships with the repository.
+aggregate results file is written beside those composites and is not archived either;
+every per-site metric, confidence interval, and test statistic it holds is transcribed
+into Table~\ref{tab:crossbiome} and into \texttt{paper/results\_summary.md} in the
+repository, whose test suite re-derives every aggregate reported here from those
+per-site values.
 
 \section*{Acknowledgments}
 We thank the teams who built and give away the data this work rests on: the EuroSAT

@@ -1,5 +1,19 @@
 # Results Summary (real numbers from this run)
 
+> **Where these numbers come from.** The runs that produced them wrote
+> `test_metrics.json`, `ms_test_metrics.json`, `da_ablation.json` and
+> `multi_site_results.json` beside the checkpoints and composites, outside the
+> repository, and those files are not archived. This document is the record that is
+> kept, so the numbers below cannot be re-derived from the repository without
+> re-running the pipeline. What the repository can check, and does check in
+> `tests/test_published_numbers.py`, is that the README and `paper/paper.md` agree
+> with the Part 6 table here, and that every aggregate (means, sample sds, the win
+> tally, the Wilcoxon statistics) follows from the per-site values.
+>
+> Parts 1 to 5 were written as the study grew, so they describe one site and then two.
+> **Part 6 is the result**: the same pipeline at all eight sites, which is what the
+> README and the paper report.
+
 Study area: **Rondonia, Brazil** (Ariquemes frontier), box W-63.10 S-10.00 E-62.85 N-9.78.
 Dates: dry-season composites **2016 vs 2024** (Sentinel-2 L2A, Copernicus Data Space).
 
