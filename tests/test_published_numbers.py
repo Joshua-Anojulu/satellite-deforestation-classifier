@@ -19,6 +19,12 @@ PAPER = REPO_ROOT / "paper" / "paper.md"
 PAPER_TEX = REPO_ROOT / "paper" / "paper.tex"
 RESULTS_MD = REPO_ROOT / "paper" / "results_summary.md"
 
+def _flat(path) -> str:
+    """A document as one long line. The markdown is hard-wrapped, so a phrase can
+    sit across a line break and a test for the claim should not care."""
+    return re.sub(r"\s+", " ", path.read_text(encoding="utf-8"))
+
+
 SITES = read_sites()
 
 # Site names as the README spells them (accented) against the results table.
@@ -127,7 +133,7 @@ def test_the_quoted_mean_and_sd_follow_from_the_per_site_values(method):
     with the sample (n-1) sd that run_all_sites uses."""
     values = [s.f1[method] for s in SITES]
     m, sd = mean(values), sample_sd(values)
-    text = RESULTS_MD.read_text(encoding="utf-8") + README.read_text(encoding="utf-8")
+    text = _flat(RESULTS_MD) + _flat(README)
     assert f"{m:.3f}" in text, f"{method} mean {m:.3f} is quoted nowhere"
     # sd is quoted to 3 dp; allow the last digit to differ, since the published
     # per-site values are themselves rounded to 3 dp before this sum.
@@ -140,7 +146,7 @@ def test_the_collapse_count_matches_the_table():
     collapsed = [s.name for s in SITES if s.f1["cnn"] <= 0.001]
     assert len(collapsed) == 3
     assert set(collapsed) == {"Tshopo", "Mai-Ndombe", "Gran Chaco"}
-    for text in (README.read_text(encoding="utf-8"), PAPER.read_text(encoding="utf-8")):
+    for text in (_flat(README), _flat(PAPER)):
         assert "3 of 8" in text or "three of the eight" in text
 
 
@@ -149,7 +155,7 @@ def test_the_per_site_wins_tally_matches_the_table():
     for site in SITES:
         wins[max(METHODS, key=lambda m: site.f1[m])] += 1
     assert wins == {"cnn": 2, "adabn": 1, "ndvi": 5}
-    assert "NDVI 5, CNN 2, CNN+AdaBN 1" in RESULTS_MD.read_text(encoding="utf-8")
+    assert "NDVI 5, CNN 2, CNN+AdaBN 1" in _flat(RESULTS_MD)
 
 
 def test_ndvi_beats_the_unadapted_cnn_on_average():
@@ -250,7 +256,7 @@ def test_the_wilcoxon_p_values_follow_from_the_per_site_values(pair, quoted):
     places = len(quoted.split(".")[1])
     assert f"{p:.{places}f}" == quoted, \
         f"{pair[0]} vs {pair[1]} recomputes to p={p:.4f}, documents quote {quoted}"
-    assert f"p={quoted}" in RESULTS_MD.read_text(encoding="utf-8")
+    assert f"p={quoted}" in _flat(RESULTS_MD)
 
 
 def test_no_document_quotes_a_p_value_the_table_does_not_give():
@@ -264,7 +270,7 @@ def test_no_document_quotes_a_p_value_the_table_does_not_give():
 
     quoted = set()
     for path in (README, PAPER, PAPER_TEX, RESULTS_MD):
-        quoted |= set(re.findall(r"p=(\d\.\d+)", path.read_text(encoding="utf-8")))
+        quoted |= set(re.findall(r"p=(\d\.\d+)", _flat(path)))
     assert quoted, "the documents quote no p-value at all"
     assert quoted <= allowed, \
         f"quoted but not reproducible from the table: {sorted(quoted - allowed)}"
@@ -274,8 +280,8 @@ def test_the_cnn_versus_ndvi_statistic_is_the_published_w_of_4():
     stats = pytest.importorskip("scipy.stats")
     w, _ = stats.wilcoxon([s.f1["cnn"] for s in SITES], [s.f1["ndvi"] for s in SITES])
     assert w == 4
-    assert "W=4" in RESULTS_MD.read_text(encoding="utf-8")
-    assert "p=0.055" in README.read_text(encoding="utf-8")
+    assert "W=4" in _flat(RESULTS_MD)
+    assert "p=0.055" in _flat(README)
 
 
 def test_the_site_registry_holds_the_eight_evaluated_sites_and_the_one_excluded():
@@ -289,7 +295,7 @@ def test_the_site_registry_holds_the_eight_evaluated_sites_and_the_one_excluded(
     assert len(evaluated) == len(SITES) - 1 == 8
     assert excluded == ["kalimantan"]
     for path in (README, PAPER, RESULTS_MD):
-        assert "Kalimantan" in path.read_text(encoding="utf-8"), \
+        assert "Kalimantan" in _flat(path), \
             f"{path.name} does not mention the site that was left out"
 
 

@@ -10,6 +10,7 @@ So these are the classifier claims a reader can verify without downloading
 anything. The per-site deforestation numbers are not in that position, and
 tests/test_published_numbers.py says what can be done about those instead.
 """
+import re
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,15 @@ import pytest
 from tools.results_table import read_confusion
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DOCS = {name: (REPO_ROOT / name).read_text(encoding="utf-8")
+
+
+def _flat(text: str) -> str:
+    """One long line. The documents are hard-wrapped, so a phrase like 'one image'
+    can sit across a line break; a test for the claim should not care."""
+    return re.sub(r"\s+", " ", text)
+
+
+DOCS = {name: _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
         for name in ("README.md", "paper/paper.md", "paper/paper.tex",
                      "paper/results_summary.md")}
 
