@@ -29,13 +29,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run as script OR as -m
+import config
 from deforestation.sites import SITES
 
 # Same dry season both years, so leaf-on/leaf-off phenology cannot masquerade as
 # change. A wide A->B gap accumulates more clearing and strengthens the signal.
 PERIOD_A = ("2016-06-01", "2016-09-30")
 PERIOD_B = ("2024-06-01", "2024-09-30")
-OUT_DIR = r"C:\Users\josha\ml-data\deforestation"   # outside OneDrive
+OUT_DIR = str(config.DEFO_DIR)   # outside OneDrive; see SATCLF_DATA_ROOT in config.py
 DEFAULT_SITE = "sao_felix_xingu"
 MAX_CLOUD = 25   # matches download_sites.py; per-site overrides live in sites.py
 

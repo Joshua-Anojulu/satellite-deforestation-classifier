@@ -7,17 +7,26 @@ easy to tweak in one place. Large artifacts (dataset, model checkpoints) are
 deliberately kept OUTSIDE the OneDrive-synced project folder to avoid sync
 storms; small figures that belong in the paper stay inside the project.
 """
+import os
 from pathlib import Path
 
 # --- Paths -----------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parent
 
+# Everything large lives under one root. The default is the Windows machine the
+# study was run on; set SATCLF_DATA_ROOT to run it anywhere else. (risk/config.py
+# uses RISK_DATA_ROOT the same way.)
+DATA_ROOT = Path(os.environ.get("SATCLF_DATA_ROOT", r"C:\Users\josha\ml-data"))
+
 # Dataset lives outside OneDrive (large, regenerable). After extraction this
 # folder must contain the 10 class sub-folders (AnnualCrop/, Forest/, ...).
-DATA_DIR = Path(r"C:\Users\josha\ml-data\EuroSAT\EuroSAT_RGB")
+DATA_DIR = DATA_ROOT / "EuroSAT" / "EuroSAT_RGB"
 
 # Checkpoints can be ~100 MB each -> keep outside OneDrive.
-OUTPUT_DIR = Path(r"C:\Users\josha\ml-data\satclf-outputs")
+OUTPUT_DIR = DATA_ROOT / "satclf-outputs"
+
+# Sentinel-2 composites, per-site working files and the multi-site results JSON.
+DEFO_DIR = DATA_ROOT / "deforestation"
 
 # Figures are small and belong in the paper -> keep inside the project.
 FIGURE_DIR = PROJECT_ROOT / "paper" / "figures"
@@ -25,7 +34,8 @@ FIGURE_DIR = PROJECT_ROOT / "paper" / "figures"
 BEST_CKPT = OUTPUT_DIR / "resnet50_eurosat_best.pt"
 
 # --- Multispectral (13-band) EuroSAT ---------------------------------------
-MS_DATA_DIR = Path(r"C:\Users\josha\ml-data\EuroSAT_MS\ds\images\remote_sensing\otherDatasets\sentinel_2\tif")
+MS_DATA_DIR = (DATA_ROOT / "EuroSAT_MS" / "ds" / "images" / "remote_sensing"
+               / "otherDatasets" / "sentinel_2" / "tif")
 MS_BEST_CKPT = OUTPUT_DIR / "resnet50_eurosat_ms_best.pt"
 # Sentinel-2 13-band order in EuroSAT all-bands GeoTIFFs.
 MS_BANDS = ["B01", "B02", "B03", "B04", "B05", "B06", "B07",

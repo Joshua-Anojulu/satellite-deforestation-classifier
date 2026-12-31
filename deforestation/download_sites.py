@@ -12,10 +12,13 @@ Run:  python -m deforestation.download_sites            # all sites
 import os
 import sys
 import time
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run as script OR as -m
+import config
 from deforestation.sites import SITES
 
-OUT_DIR = r"C:\Users\josha\ml-data\deforestation\sites"
+OUT_DIR = str(config.DEFO_DIR / "sites")
 BANDS = ["B04", "B03", "B02", "B08"]   # red, green, blue, NIR
 PERIOD_A = ("2016-06-01", "2016-09-30")
 PERIOD_B = ("2024-06-01", "2024-09-30")

@@ -1,7 +1,7 @@
 """
 Publication figure: per-site F1 (GFW loss-frac >= 25%) for the three detectors
-- CNN, CNN+AdaBN, NDVI(Otsu) - with 95% bootstrap CI error bars, across the five
-frontiers / three biomes. Reads multi_site_results.json (written by run_all_sites).
+- CNN, CNN+AdaBN, NDVI(Otsu) - with 95% block-bootstrap CI error bars, across the
+eight frontiers / three biomes. Reads multi_site_results.json (written by run_all_sites).
 
 Colorblind-safe categorical palette (Okabe-Ito subset), validated with the dataviz
 skill's checker (all checks pass; worst adjacent CVD dE 55.7).
@@ -18,7 +18,7 @@ import numpy as np
 
 import config
 
-RESULTS = Path(r"C:\Users\josha\ml-data\deforestation\multi\multi_site_results.json")
+RESULTS = config.DEFO_DIR / "multi" / "multi_site_results.json"
 HEADLINE = "0.25"
 
 METHODS = [("cnn", "CNN", "#D55E00"),

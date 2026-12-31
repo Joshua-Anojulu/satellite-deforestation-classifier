@@ -12,14 +12,14 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import torch
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # project root on path
 import config
-from src.model import build_model
-from src.data import build_transforms
-from src.utils import get_device
+
+# torch and the src.* modules that import it are pulled in inside the functions
+# below. run_all_sites imports this module, and `--rescore` only re-reads existing
+# masks, so that path (and the test suite) should not need a torch install.
 
 
 def _adabn_adapt(model, patches, eval_transform, device, batch_size):
@@ -47,6 +47,12 @@ def _adabn_adapt(model, patches, eval_transform, device, batch_size):
 
 
 def classify(patches_npz: str, out_npz: str, batch_size: int = 128, adabn: bool = False) -> None:
+    import torch
+
+    from src.model import build_model
+    from src.data import build_transforms
+    from src.utils import get_device
+
     device = get_device()
     if not config.BEST_CKPT.exists():
         raise FileNotFoundError(f"No checkpoint at {config.BEST_CKPT}. Train the classifier first.")

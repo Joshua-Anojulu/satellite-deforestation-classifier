@@ -22,6 +22,7 @@ from statistics import mean, stdev
 
 import numpy as np
 
+import config
 from deforestation import patchify, classify_patches, change_detection, ndvi_baseline
 from deforestation.validate_gfw import align_and_score, build_reference
 from deforestation.sites import SITES, gfc_url
@@ -31,9 +32,8 @@ try:
 except Exception:  # scipy always present (sklearn dep), but stay defensive
     wilcoxon = None
 
-SITES_DIR = Path(r"C:\Users\josha\ml-data\deforestation\sites")
-WORK = Path(r"C:\Users\josha\ml-data\deforestation\multi")
-WORK.mkdir(parents=True, exist_ok=True)
+SITES_DIR = config.DEFO_DIR / "sites"
+WORK = config.DEFO_DIR / "multi"
 FRACS = [0.25, 0.50]           # GFW loss-fraction thresholds to report
 HEADLINE = 0.25                # threshold used for the summary table / tests
 N_BOOT = 1000
@@ -165,6 +165,7 @@ def _sd(xs):
 
 
 def main(rescore=False):
+    WORK.mkdir(parents=True, exist_ok=True)
     results = {}
     for key in SITES:
         print(f"\n========== {key} ==========")

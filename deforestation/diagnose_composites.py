@@ -14,12 +14,17 @@ data problem or genuine domain shift:
 
 Run:  python -m deforestation.diagnose_composites
 """
+import sys
+from pathlib import Path
+
 import numpy as np
 import rasterio
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run as script OR as -m
+import config
 from deforestation.sites import SITES
 
-DIR = r"C:\Users\josha\ml-data\deforestation\sites"
+DIR = str(config.DEFO_DIR / "sites")
 
 
 def diagnose(path):
