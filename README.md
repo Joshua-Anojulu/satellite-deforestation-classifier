@@ -184,22 +184,23 @@ deforestation/         sites.py, patchify, classify_patches, change_detection,
                        ndvi_baseline, validate_gfw, run_all_sites, plot_multisite
 experiments/           da_ablation.py, the controlled domain-adaptation comparison
 tools/                 results_table.py and plot_transfer_gap.py (the figure above)
-tests/                 scoring, detector rules, and the published-number checks
+tests/                 the reference rule, the scoring, the detectors, the published numbers
 paper/                 paper.md, paper.tex, results_summary.md, figures/
+docs/                  the figure above, and notes/ for the two packages below
 ```
 
-Two further packages are companion work in progress, not part of the result above:
+That is about 3,400 lines. Two further packages, eight times that size, are companion
+work on a different question, unfinished, and not part of the result above:
 
-- `risk/` is a within-frontier deforestation-risk study, following
-  `docs/notes/PLAN.md`. Its 35 tests pass. The study itself is not finished and has no
-  published numbers.
-- `forecast/` is an OpenStreetMap and Hansen ingestion layer for the same study. It is
-  built on Windows file APIs and does not import on Linux or macOS; those tests skip
-  themselves. On Windows all of them run.
+- `risk/` asks whether forest-condition history predicts clearing inside a frontier,
+  beyond where clearing already is. It follows `docs/notes/PLAN.md` and its 35 tests pass.
+  It has no published numbers.
+- `forecast/` is the OpenStreetMap and Hansen ingestion layer for that study, with
+  `scripts/` holding its two PowerShell helpers. It is built on Windows file APIs and does
+  not import on Linux or macOS, so those tests skip themselves here. On Windows all of
+  them run, which is something I have not been able to show in CI.
 
-`docs/notes/` holds the plans and review logs for those two packages, with an index.
-They are long working documents, not documentation, and they used to sit at the root
-where they were the first thing anyone saw.
+`docs/notes/` holds the plans and the adversarial review logs for both, with an index.
 
 ## What this does not do
 
