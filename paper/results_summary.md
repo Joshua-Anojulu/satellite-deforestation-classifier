@@ -6,9 +6,16 @@
 > repository, and those files are not archived. This document is the record that is
 > kept, so the numbers below cannot be re-derived from the repository without
 > re-running the pipeline. What the repository can check, and does check in
-> `tests/test_published_numbers.py`, is that the README and `paper/paper.md` agree
-> with the Part 6 table here, and that every aggregate (means, sample sds, the win
-> tally, the Wilcoxon statistics) follows from the per-site values.
+> `tests/test_published_numbers.py`, is that the README, `paper/paper.md` and
+> `paper/paper.tex` all agree with the Part 6 table here, and that every aggregate
+> (means, sample sds, the win tally, the Wilcoxon statistics) follows from the
+> per-site values.
+>
+> The classifier is the one part that is not in that position. Its confusion
+> matrices were committed as figures, so the count tables under Parts 1 and 4 are
+> transcriptions of committed evidence rather than of a lost file, and
+> `tests/test_classifier_numbers.py` re-derives the accuracy, the macro-F1, the
+> per-class F1 and the Forest recall from them.
 >
 > Parts 1 to 5 were written as the study grew, so they describe one site and then two.
 > **Part 6 is the result**: the same pipeline at all eight sites, which is what the
@@ -24,6 +31,28 @@ Dates: dry-season composites **2016 vs 2024** (Sentinel-2 L2A, Copernicus Data S
   Forest recall **0.997** (critical for deforestation step).
 - Main confusions: River->Highway (7), green-cover overlap (Herb/AnnualCrop/Pasture),
   Industrial<->Residential. Figure: paper/figures/confusion_matrix.png.
+
+### Confusion matrix (counts) - RGB model
+
+Read off `paper/figures/confusion_matrix.png`, the figure the evaluation run wrote
+and the repository keeps. Rows are the true class, columns the predicted one, and
+the cells are image counts, so every number in Part 1 follows by addition.
+`tests/test_classifier_numbers.py` adds it up and checks the result against this
+page, the README and the paper. The figure stays the evidence: the table is only a
+machine-readable copy of it, and anyone can check it against the picture.
+
+| true / predicted | AnnualCrop | Forest | HerbaceousVegetation | Highway | Industrial | Pasture | PermanentCrop | Residential | River | SeaLake |
+|---|---|---|---|---|---|---|---|---|---|---|
+| AnnualCrop | 294 | 0 | 0 | 0 | 0 | 1 | 4 | 0 | 1 | 0 |
+| Forest | 0 | 296 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| HerbaceousVegetation | 0 | 2 | 293 | 0 | 0 | 2 | 5 | 0 | 0 | 0 |
+| Highway | 0 | 0 | 0 | 261 | 3 | 0 | 1 | 1 | 3 | 0 |
+| Industrial | 0 | 0 | 0 | 0 | 253 | 0 | 0 | 4 | 0 | 0 |
+| Pasture | 1 | 0 | 1 | 0 | 0 | 184 | 1 | 0 | 0 | 0 |
+| PermanentCrop | 2 | 0 | 1 | 0 | 0 | 0 | 250 | 0 | 1 | 0 |
+| Residential | 0 | 0 | 0 | 0 | 3 | 0 | 1 | 310 | 0 | 0 |
+| River | 0 | 0 | 0 | 7 | 0 | 0 | 0 | 0 | 238 | 0 |
+| SeaLake | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 274 |
 
 ## Part 2 - Deforestation change detection
 - Method: each date tiled into 1,596 georeferenced 64x64 (640 m) patches, EuroSAT
@@ -119,6 +148,26 @@ statistics. Same seeded 80/10/10 split and two-phase schedule as the RGB model.
 RGB model already saturates the benchmark. For this task RGB is sufficient, which also
 justifies the RGB-only deforestation pipeline (Sentinel-2 true-color is all that is
 needed). Figure: paper/figures/confusion_matrix_ms.png. Metrics: ms_test_metrics.json.
+
+### Confusion matrix (counts) - 13-band model
+
+Read off `paper/figures/confusion_matrix_ms.png` the same way. Its row sums match
+the RGB matrix row for row, which is the seeded 80/10/10 split holding across the
+two runs. Adding it up gives 2,652 of 2,700 against the RGB model's 2,653: the two
+models differ on one image, which is what "no measurable gain" means here.
+
+| true / predicted | AnnualCrop | Forest | HerbaceousVegetation | Highway | Industrial | Pasture | PermanentCrop | Residential | River | SeaLake |
+|---|---|---|---|---|---|---|---|---|---|---|
+| AnnualCrop | 297 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 1 | 0 |
+| Forest | 0 | 294 | 1 | 0 | 0 | 1 | 0 | 0 | 1 | 0 |
+| HerbaceousVegetation | 0 | 0 | 294 | 0 | 0 | 6 | 1 | 0 | 0 | 1 |
+| Highway | 0 | 0 | 0 | 267 | 0 | 0 | 0 | 2 | 0 | 0 |
+| Industrial | 0 | 0 | 1 | 1 | 245 | 0 | 1 | 9 | 0 | 0 |
+| Pasture | 1 | 0 | 0 | 2 | 0 | 184 | 0 | 0 | 0 | 0 |
+| PermanentCrop | 2 | 0 | 2 | 2 | 0 | 4 | 243 | 1 | 0 | 0 |
+| Residential | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 314 | 0 | 0 |
+| River | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 239 | 1 |
+| SeaLake | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 275 |
 
 ## Part 5 - Domain-adaptation ablation (controlled, labeled)
 We have no labeled Sentinel-2 ground truth, so to compare adaptation methods rigorously
