@@ -28,42 +28,31 @@ cells at Santa Cruz.
 The multi-site run writes `multi_site_results.json` next to the Sentinel-2 composites,
 which are tens of gigabytes and sit outside the repository. **That file is not committed,
 so the per-site numbers below cannot be re-derived here without re-running the pipeline**,
-which needs a free Copernicus account and about a day.
+which needs a free Copernicus account and about a day. `paper/results_summary.md` is the
+record that was kept of those runs.
 
-What is checkable without any of that:
+`pytest` checks everything that can be checked without the imagery:
 
-- Both confusion matrix pictures are raw count matrices, so the classifier numbers can be
-  re-derived by adding them up: 2,653 of 2,700 for the RGB model (98.26%, macro-F1 0.982,
-  Forest recall 0.997) and 2,652 of 2,700 for the 13-band one (98.22%). The difference
-  between the two models is one image. Both matrices are transcribed into
-  `paper/results_summary.md`, and `tests/test_classifier_numbers.py` adds them up and
-  checks every classifier number on this page against the sum. The weakest class is the
-  one that cost me a correction: I had published a floor of 0.97 that the matrix does not
-  support.
-- Every aggregate in this README is re-derived from the per-site table by
-  `tests/test_published_numbers.py`: the means, the sample standard deviations, the
-  win tally, and the Wilcoxon p-values. The same suite pins this table, the one in
-  `paper/paper.md` with its intervals, and the one in `paper/paper.tex` to
-  `paper/results_summary.md`, so if any of the four drifts from the others the suite
-  fails.
-- The rules themselves, in two seconds: how a square becomes reference loss (the
-  25% fraction, the half-open year window, the read window into the Hansen tile), the
-  scoring arithmetic, the Forest to non-Forest rule, the radiometric match and the block
-  bootstrap. I broke each of those on purpose once and watched a test fail.
+- **The classifier numbers.** Both confusion matrices were committed as pictures and are
+  raw counts, so the accuracy, the macro-F1, every per-class F1 and the Forest recall
+  follow by addition: 2,653 of 2,700 for the RGB model, 2,652 for the 13-band one, one
+  image apart. `tests/test_classifier_numbers.py` does the addition and holds this page
+  and the paper to the result.
+- **Agreement between the four copies of the per-site table**: this page, `paper/paper.md`
+  with its intervals, `paper/paper.tex`, and `paper/results_summary.md`. The means, the
+  sample standard deviations, the win tally and the Wilcoxon p-values are recomputed from
+  the per-site values rather than quoted.
+- **The rules, in two seconds.** How a square becomes reference loss (the 25% fraction, the
+  half-open year window, the read window into the Hansen tile), the scoring arithmetic, the
+  Forest to non-Forest rule, the radiometric match and the block bootstrap. I broke each of
+  them on purpose once and watched a test fail.
 
-Measured during the work, never archived as a file, and so not checkable here:
-
-- the per-site numbers themselves, including the detection and reference counts quoted
-  below and the bootstrap intervals;
-- the adaptation ablation (AdaBN recovering 99.2% of the lost accuracy, moment matching
-  28.4%), which ran on shifted EuroSAT images;
-- the "72% of a rainforest scene read as water" measurement and the composite quality
-  diagnostics;
-- the 1.9 times measured at Tshopo for how much the naive bootstrap understates the
-  intervals.
-
-Those come from `paper/results_summary.md`, which is the record that was kept of the runs.
-The tests hold every document to it; they cannot vouch for the runs.
+What no test can reach, because no file records it: the per-site numbers themselves and
+their intervals, the adaptation ablation (AdaBN recovering 99.2% of the accuracy lost to a
+radiometric shift against 28.4% for moment matching), the "72% of a rainforest scene read
+as water" measurement, the composite diagnostics, and the 1.9 times the naive bootstrap
+understates the intervals at Tshopo. The tests hold the documents to each other. They
+cannot vouch for the runs.
 
 ## The eight sites
 
