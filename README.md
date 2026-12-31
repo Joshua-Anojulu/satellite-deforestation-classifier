@@ -35,11 +35,17 @@ What is checkable without any of that:
 - Both confusion matrix pictures are raw count matrices, so the classifier numbers can be
   re-derived by adding them up: 2,653 of 2,700 for the RGB model (98.26%, macro-F1 0.982,
   Forest recall 0.997) and 2,652 of 2,700 for the 13-band one (98.22%). The difference
-  between the two models is one image.
+  between the two models is one image. Both matrices are transcribed into
+  `paper/results_summary.md`, and `tests/test_classifier_numbers.py` adds them up and
+  checks every classifier number on this page against the sum. The weakest class is the
+  one that cost me a correction: I had published a floor of 0.97 that the matrix does not
+  support.
 - Every aggregate in this README is re-derived from the per-site table by
   `tests/test_published_numbers.py`: the means, the sample standard deviations, the
-  win tally, and the Wilcoxon p-values. If a number here ever drifts from
-  `paper/results_summary.md`, the suite fails.
+  win tally, and the Wilcoxon p-values. The same suite pins this table, the one in
+  `paper/paper.md` with its intervals, and the one in `paper/paper.tex` to
+  `paper/results_summary.md`, so if any of the four drifts from the others the suite
+  fails.
 - The scoring arithmetic, the Forest to non-Forest rule, the radiometric match and the
   block bootstrap all have tests that run in two seconds.
 
@@ -85,9 +91,10 @@ much, which is why the per-site intervals carry the argument.
 ```bash
 git clone https://github.com/Joshua-Anojulu/satellite-deforestation-classifier
 cd satellite-deforestation-classifier
-uv venv && uv pip install -r requirements-dev.txt   # no torch, about 30 seconds
-pytest -q                                            # 419 pass, 19 skip on Linux, about a minute
-python tools/plot_transfer_gap.py                    # redraws the figure above
+uv venv && source .venv/bin/activate     # .venv\Scripts\activate on Windows
+uv pip install -r requirements-dev.txt   # no torch, about 30 seconds
+pytest -q                                # 442 pass, 19 skip on Linux, about 90 seconds
+python tools/plot_transfer_gap.py        # redraws the figure above, byte for byte
 ```
 
 That is the whole of what runs without data. Training needs `requirements.txt` as well
