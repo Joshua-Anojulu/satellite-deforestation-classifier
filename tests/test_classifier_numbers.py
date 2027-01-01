@@ -59,6 +59,17 @@ def test_the_13_band_accuracy_is_the_published_98_22_percent():
     assert "98.22" in DOCS["paper/paper.md"]
 
 
+def test_the_readme_gives_the_same_numbers():
+    """The sentences of the README, not only the paper's."""
+    readme = DOCS["README.md"].replace("**", "")
+    worst = min(RGB.classes, key=RGB.f1)
+    for text in (f"{RGB.accuracy:.1%} on EuroSAT", f"{RGB.correct:,} of {RGB.total:,} for the RGB model",
+                 f"{MS.correct:,} for the 13-band one", f"{RGB.accuracy:.2%} test accuracy on {RGB.total:,} held-out images",
+                 f"macro-F1 {RGB.macro_f1():.3f}", f"The weakest class is {worst} at F1 {RGB.f1(worst):.3f}",
+                 f"scores {MS.accuracy:.2%}"):
+        assert text in readme, f"README.md does not say: {text}"
+
+
 def test_the_two_models_differ_by_one_image():
     """This is the whole multispectral null result: ten extra bands, one image."""
     assert RGB.correct - MS.correct == 1

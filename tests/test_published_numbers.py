@@ -308,3 +308,66 @@ def test_every_evaluated_site_pins_a_hansen_tile():
         assert set(site["bbox"]) == {"west", "south", "east", "north"}
         assert site["bbox"]["west"] < site["bbox"]["east"]
         assert site["bbox"]["south"] < site["bbox"]["north"]
+
+
+def _readme_flat():
+    return " ".join((REPO_ROOT / "README.md").read_text(encoding="utf-8").replace("**", "").split())
+
+
+def test_the_readmes_last_row_and_sentences_follow_from_the_table():
+    readme = _readme_flat()
+    means = {m: mean([s.f1[m] for s in SITES]) for m in METHODS}
+    row = next(line for line in (REPO_ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+               if line.startswith("| **mean"))
+    quoted = [float(x) for x in re.findall(r"(\d\.\d+) ±", row)]
+    assert quoted == [round(means[m], 3) for m in METHODS]
+    cnn, adabn, ndvi = (means[m] for m in METHODS)
+    assert f"F1 {cnn:.2f} on average" in readme and f"scores {ndvi:.2f} on the same squares" in readme
+    assert f"the means are {cnn:.2f} for the plain ResNet50, {adabn:.2f} with AdaBN and {ndvi:.2f} for NDVI" in readme
+    words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"]
+    wins = sum(s.f1[METHODS[2]] == max(s.f1.values()) for s in SITES)
+    assert f"NDVI takes the highest mean and wins {words[wins]} sites" in readme
+    collapsed = sum(s.f1[METHODS[0]] < 0.01 for s in SITES)
+    assert f"At {words[collapsed]} of the eight sites the classifier finds nothing usable" in readme
+
+
+def _from_the_record(pattern):
+    """Numbers out of results_summary.md, as they stand there."""
+    found = re.search(pattern, _flat(RESULTS_MD).replace("**", ""))
+    assert found, f"results_summary.md no longer says {pattern!r}"
+    return found.groups()
+
+
+def test_the_readmes_spreads_are_the_recorded_ones():
+    row = next(line for line in README.read_text(encoding="utf-8").splitlines() if line.startswith("| **mean"))
+    recorded = [_from_the_record(rf"\| {re.escape(name)} \| \d\.\d+ \+/- (\d\.\d+) \|")[0]
+                for name in ("CNN", "CNN+AdaBN", "NDVI (Otsu)")]
+    assert re.findall(r"± (\d\.\d+)", row) == recorded
+
+
+def test_the_readmes_sentences_about_single_sites_follow_from_the_record():
+    readme = _readme_flat()
+    site = {s.name: s.f1 for s in SITES}
+    assert f"Tshopo goes from F1 {site['Tshopo']['cnn']:.3f} to {site['Tshopo']['adabn']:.3f}" in readme
+    assert max(site, key=lambda name: site[name]["cnn"]) == "Mato Grosso"
+    assert f"scores its best at Mato Grosso ({site['Mato Grosso']['cnn']:.3f})" in readme
+    found, lost = _from_the_record(r"(\d+) detections against (\d+) reference loss cells; both correct")
+    assert f"finding {found} of {lost} loss cells at Santa Cruz" in readme
+    assert round(2 * int(found) / (int(found) + int(lost)), 3) == site["Santa Cruz"]["ndvi"]
+    found, lost = _from_the_record(r"Mai-Ndombe \(([\d,]+) detections vs (\d+) reference cells")
+    assert f"over-detects at Mai-Ndombe ({found} detections against {lost} reference squares)" in readme
+
+
+def test_the_readmes_sentences_about_the_ablation_follow_from_the_record():
+    readme = _readme_flat()
+    moment, = _from_the_record(r"per-channel moment match \| [\d.]+ \| ([\d.]+%) \|")
+    adabn, = _from_the_record(r"AdaBN \(recompute BatchNorm stats\) \| [\d.]+ \| ([\d.]+%) \|")
+    assert f"recovering {adabn} of the accuracy lost to a radiometric shift against {moment} for moment matching" in readme
+    assert f"recovered {adabn} of the accuracy lost to a nonlinear radiometric shift, against {moment} for moment matching" in readme
+    water, = _from_the_record(r"classified ~(\d+%) SeaLake")
+    assert f'the "{water} of a rainforest scene read as water" measurement' in readme
+
+
+def test_the_reference_colours_are_the_ones_the_readme_gives():
+    from deforestation.patchify import EUROSAT_MEAN
+    assert f"({', '.join(str(round(float(v))) for v in EUROSAT_MEAN)})" in _readme_flat()

@@ -7,7 +7,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from deforestation.run_all_sites import bootstrap_f1
-from deforestation.validate_gfw import build_reference, score
+from deforestation.validate_gfw import align_and_score, build_reference, score
 
 
 def _mask(rows):
@@ -28,6 +28,18 @@ def test_score_counts_a_hand_checked_case():
     assert r["iou"] == pytest.approx(0.5, abs=5e-5)
     assert r["model_detected_cells"] == 3
     assert r["gfw_reference_cells"] == 3
+
+
+def test_detections_and_reference_cells_are_counted_each_on_its_own_side():
+    r = score(_mask(["XXX", "X.."]), _mask(["X..", "..."]), 2016, 2024, 0.25)
+    assert (r["model_detected_cells"], r["gfw_reference_cells"]) == (4, 1)
+
+
+def test_a_reference_from_another_grid_is_refused(tmp_path):
+    """A shared reference that doesn't fit would score every square against the wrong one."""
+    np.savez(tmp_path / "mask.npz", change=np.zeros((3, 4), bool))
+    with pytest.raises(ValueError, match="does not match the change mask"):
+        align_and_score(tmp_path / "mask.npz", "", 2016, 2024, ref=np.zeros((4, 3), bool), verbose=False)
 
 
 def test_score_is_perfect_when_the_masks_agree():
@@ -195,6 +207,48 @@ def test_the_year_window_is_half_open_at_both_ends(tmp_path):
     ref = _reference(tmp_path, CELLS, 0.0)
     assert not ref[0][1], "loss labelled year_a must be excluded"
     assert not ref[2][0], "loss labelled after year_b must be excluded"
+
+
+def test_a_scene_that_sticks_out_over_the_tile_still_reads_the_right_pixels(tmp_path):
+    """The bug of 12 July 2026: read() clips the window and window_transform() does not, so every
+    cell would look at pixels further to the south-east."""
+    grid, tile = _gfc_tile(tmp_path, {(0, 0): [0] * 16, (0, 1): [0] * 16, (1, 0): [0] * 16, (1, 1): [20] * 16})
+    cells = np.load(grid)
+    # the top left two by two cells of the tile, and two rows above and two columns to the left that lie outside it
+    bounds, rc = [], []
+    for r in range(4):
+        for c in range(4):
+            left, top = WEST + (c - 2) * CELL * RES, NORTH - (r - 2) * CELL * RES
+            rc.append((r, c))
+            bounds.append((left, top - CELL * RES, left + CELL * RES, top))
+    outside = tmp_path / "outside.npz"
+    np.savez_compressed(outside, change=np.zeros((4, 4), bool), grid_shape=np.array([4, 4]),
+                        geo_bounds=np.array(bounds), grid_rc=np.array(rc, np.int32), crs=cells["crs"])
+    raster = np.zeros((16, 12), np.int16)
+    raster[0:CELL, 0:CELL] = 20                     # lost: the tile's own north-west corner
+    with rasterio.open(tile, "r+") as out:
+        out.write(raster, 1)
+    found = build_reference(str(outside), tile, 2016, 2024, min_loss_frac=0.25)
+    assert np.argwhere(found).tolist() == [[2, 2]]
+
+
+def test_the_interval_holds_the_middle_95_percent(monkeypatch):
+    """Against a bootstrap of its own, cell by cell, with the percentiles written out."""
+    dice = np.random.default_rng(3)
+    ref = dice.random((20, 20)) < 0.4
+    change = np.where(dice.random((20, 20)) < 0.8, ref, ~ref)
+    draws = []
+    for _ in range(20000):
+        pick = dice.integers(0, ref.size, ref.size)
+        r, c = ref.ravel()[pick], change.ravel()[pick]
+        draws.append(2 * (r & c).sum() / (r.sum() + c.sum()))
+    want = np.percentile(draws, [2.5, 97.5])
+    # the middle 90 percent would end 0.008 to 0.009 further in
+    assert bootstrap_f1(change, ref, n=20000, block=1) == pytest.approx(tuple(want), abs=0.003)
+    asked, percentile = [], np.percentile
+    monkeypatch.setattr(np, "percentile", lambda values, at: asked.append(at) or percentile(values, at))
+    bootstrap_f1(change, ref)
+    assert asked == [2.5, 97.5]
 
 
 def test_the_window_offset_is_not_lost_when_the_scene_sits_inside_the_tile(tmp_path):

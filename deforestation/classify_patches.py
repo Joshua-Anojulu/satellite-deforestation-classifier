@@ -32,6 +32,8 @@ def _adabn_adapt(model, patches, eval_transform, device, batch_size):
     Each scene/date is adapted independently, so both change-detection dates are
     normalized to their own radiometry.
     """
+    import torch
+
     for m in model.modules():
         if isinstance(m, torch.nn.BatchNorm2d):
             m.reset_running_stats()

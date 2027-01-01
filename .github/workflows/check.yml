@@ -25,6 +25,18 @@ jobs:
         run: |
           uv venv --python 3.13 .venv
           uv pip install --python .venv/bin/python -r requirements-dev.txt
+          # tests/test_adabn.py needs torch. The build without CUDA is a tenth of the size.
+          uv pip install --python .venv/bin/python torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: No name is used that nobody defined
+        # A moved import broke AdaBN for a day. Python only notices when the line runs. pyflakes also
+        # ends with 1 over an unused import, so its words count here. problems.txt has to stay empty:
+        # not installed, a folder gone, a file that can't be parsed or a warning from Python ends up there.
+        run: |
+          uv pip install --python .venv/bin/python pyflakes==3.4.0
+          .venv/bin/python -m pyflakes config.py download_data.py src deforestation experiments tools tests \
+            > flakes.txt 2> problems.txt || true
+          if grep "undefined name" flakes.txt || grep . problems.txt; then exit 1; fi
 
       - name: Run the test suites
         # forecast/ is built on Windows file APIs and skips itself here; the skip

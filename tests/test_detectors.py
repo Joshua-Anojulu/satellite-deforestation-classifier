@@ -2,6 +2,8 @@
 gate, the EuroSAT radiometric match, and the NDVI baseline's Otsu threshold."""
 import numpy as np
 import pytest
+import rasterio
+from rasterio.transform import from_origin
 
 import config
 from deforestation import change_detection, ndvi_baseline, patchify
@@ -68,6 +70,8 @@ def test_the_confidence_gate_drops_low_confidence_cells(tmp_path):
     gated = _run_detect(tmp_path, a, b, 0.7, a_conf, b_conf)
     assert ungated.sum() == 3
     assert gated.tolist() == [[True, False, False]]
+    exactly = _run_detect(tmp_path, a, b, 0.5, a_conf, b_conf)
+    assert exactly.tolist() == [[True, True, True]]   # a cell on the limit stays
 
 
 def test_mismatched_grids_are_refused(tmp_path):
@@ -112,6 +116,40 @@ def test_compositing_gaps_do_not_drag_the_match_toward_black():
         assert matched[c].mean() == pytest.approx(patchify.EUROSAT_MEAN[c], abs=1.0)
         # The naive version lands tens of levels away, which is the bug guarded here.
         assert abs(naive[c].mean() - patchify.EUROSAT_MEAN[c]) > 20
+
+
+def test_a_zero_in_one_band_is_no_gap():
+    """Only a pixel that is zero in every band was never filled. Dark water can be zero in red alone."""
+    scene = np.random.default_rng(2).normal(60, 6, size=(3, 100, 100)).astype(np.float32)
+    scene[0, :50] = 0.0
+    matched = patchify._moment_match(scene).astype(np.float32)
+    assert matched[1].mean() == pytest.approx(patchify.EUROSAT_MEAN[1], abs=1.0)
+    assert matched[0].mean() == pytest.approx(patchify.EUROSAT_MEAN[0], abs=1.0)
+
+
+def test_the_bands_of_a_scene_are_read_as_red_green_blue(tmp_path, monkeypatch):
+    with rasterio.open(tmp_path / "scene.tif", "w", driver="GTiff", height=64, width=64, count=4, dtype="uint16",
+                       crs="EPSG:32720", transform=from_origin(0, 640, 10, 10)) as out:
+        out.write(np.stack([np.full((64, 64), 100 * band, np.uint16) for band in (1, 2, 3, 4)]))
+    read = []
+    monkeypatch.setattr(patchify, "_moment_match", lambda scene: read.append(scene) or scene.astype(np.uint8))
+    patchify.patchify(str(tmp_path / "scene.tif"), str(tmp_path / "patches.npz"))
+    assert [int(band.mean()) for band in read[0]] == [100, 200, 300]
+
+
+def test_every_square_is_cut_from_its_own_place_on_the_map(tmp_path, monkeypatch):
+    rows, cols = np.mgrid[0:128, 0:192]
+    with rasterio.open(tmp_path / "scene.tif", "w", driver="GTiff", height=128, width=192, count=3, dtype="uint16",
+                       crs="EPSG:32720", transform=from_origin(5000, 9000, 10, 10)) as out:
+        out.write(np.stack([rows, cols, rows]).astype(np.uint16))
+    monkeypatch.setattr(patchify, "_moment_match", lambda scene: scene.astype(np.uint8))
+    patchify.patchify(str(tmp_path / "scene.tif"), str(tmp_path / "patches.npz"), stride=32)
+    got = np.load(tmp_path / "patches.npz")
+    assert got["grid_shape"].tolist() == [3, 5] and len(got["patches"]) == 15
+    for (r, c), square, place in zip(got["grid_rc"], got["patches"], got["geo_bounds"]):
+        assert square[0, 0, :2].tolist() == [32 * r, 32 * c]
+        left, top = 5000 + 320 * c, 9000 - 320 * r
+        assert place.tolist() == [left, top - 640, left + 640, top]
 
 
 def test_an_all_nodata_scene_raises_rather_than_producing_patches():

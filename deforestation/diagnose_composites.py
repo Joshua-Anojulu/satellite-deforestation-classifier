@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run as script OR
 import config
 from deforestation.sites import SITES
 
-DIR = str(config.DEFO_DIR / "sites")
+DIR = config.DEFO_DIR / "sites"
 
 
 def diagnose(path):
@@ -55,7 +55,7 @@ def main():
           f"{'meanNDVI':>9s} {'forest%':>8s} {'brightR':>8s}")
     for key in SITES:
         for y in (2016, 2024):
-            p = f"{DIR}\\{key}_{y}.tif"
+            p = DIR / f"{key}_{y}.tif"
             try:
                 d = diagnose(p)
             except Exception as e:

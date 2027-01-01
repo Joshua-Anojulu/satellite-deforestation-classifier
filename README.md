@@ -41,26 +41,25 @@ record that was kept of those runs.
 - **The classifier numbers.** Both confusion matrices were committed as pictures and are
   raw counts, so the accuracy, the macro-F1, every per-class F1 and the Forest recall
   follow by addition: 2,653 of 2,700 for the RGB model, 2,652 for the 13-band one, one
-  image apart. `tests/test_classifier_numbers.py` does the addition, compares the numbers
-  in the paper with the result, and looks for the 98.26% on this page.
+  image apart. `tests/test_classifier_numbers.py` does the addition and compares the 98.26%
+  on this page and the numbers in the paper with the result.
 - **Agreement between the four copies of the per-site table**: this page, `paper/paper.md`
   with its intervals, `paper/paper.tex`, and `paper/results_summary.md`. The means, the
   sample standard deviations, the win tally and the Wilcoxon p-values are recomputed from
-  the per-site values for the paper. On this page these tests look at the 24 values of the
-  table and the p-value, not at its last row or at the sentences around it.
+  the per-site values, for the paper and for the table and the main sentences on this page.
 - **The rules, in two seconds.** How a square becomes reference loss (the 25% fraction, the
   half-open year window, the read window into the Hansen tile), the scoring arithmetic, the
-  Forest to non-Forest rule, the radiometric match and the block bootstrap. Of 26 planted
-  mistakes 9 made a test fail. What goes unnoticed: other settings for the study
-  itself (the fraction, the classes that count as clearing, the size of the blocks), another
-  reference colour or spread in the radiometric match, another percentile for the intervals,
-  and a read window that runs past the edge of the tile. Of the NDVI rule only the threshold is
-  tested, and AdaBN has no test at all.
+  Forest to non-Forest rule, the radiometric match, the NDVI rule, the block bootstrap, and the
+  settings the study ran them with. Broken on purpose, one thing at a time and in more than 30
+  ways, they made a test fail every time.
+- **AdaBN and the classifying**, on a small network and made-up squares. These need torch and
+  skip themselves without it. GitHub installs it.
 
 What no test can reach, because the files behind the numbers are not in the repository: the
 per-site values and their intervals, the adaptation ablation (AdaBN recovering 99.2% of the
-accuracy lost to a radiometric shift against 28.4% for moment matching), the "72% of a rainforest scene read as water" measurement and the composite
-diagnostics. The tests hold the documents to each other. They cannot vouch for the runs.
+accuracy lost to a radiometric shift against 28.4% for moment matching), the "72% of a
+rainforest scene read as water" measurement and the composite diagnostics. The tests hold the
+documents to each other. They cannot vouch for the runs.
 
 ## The eight sites
 
@@ -105,7 +104,7 @@ git clone https://github.com/Joshua-Anojulu/satellite-deforestation-classifier
 cd satellite-deforestation-classifier
 uv venv && source .venv/bin/activate     # .venv\Scripts\activate on Windows
 uv pip install -r requirements-dev.txt   # no torch, about 30 seconds
-pytest -q                                # 449 pass, 19 skip on Linux, about 40 seconds
+pytest -q                                # 480 pass, 20 skip on Linux, about 40 seconds
 python tools/plot_transfer_gap.py        # redraws the figure above, byte for byte
 ```
 
@@ -119,16 +118,12 @@ python -m src.train           # two phases: head only, then fine-tune
 python -m src.evaluate        # test metrics + paper/figures/confusion_matrix.png
 ```
 
-**Broken since 31 December 2026:** the AdaBN step stops with a `NameError`, because an import was
-moved and `_adabn_adapt` in `deforestation/classify_patches.py` was left without it. No test runs
-that step, so nothing turned red. The results above are older than that.
-
 The deforestation side needs a free [Copernicus Data Space](https://dataspace.copernicus.eu)
 account for the Sentinel-2 imagery:
 
 ```bash
 python -m deforestation.download_sites       # two dates per site, RGB + NIR
-python -m deforestation.diagnose_composites  # nodata and NDVI per scene, Windows only
+python -m deforestation.diagnose_composites  # nodata and NDVI per scene
 python -m deforestation.run_all_sites        # CNN / AdaBN / NDVI, scored vs GFW
 python -m deforestation.plot_multisite       # paper/figures/multisite_f1_comparison.png
 ```
@@ -200,12 +195,12 @@ deforestation/         sites.py, patchify, classify_patches, change_detection,
                        ndvi_baseline, validate_gfw, run_all_sites, plot_multisite
 experiments/           da_ablation.py, the controlled domain-adaptation comparison
 tools/                 results_table.py and plot_transfer_gap.py (the figure above)
-tests/                 the reference rule, the scoring, the change rule, the published tables
+tests/                 the rules, the detectors, AdaBN, the published numbers and the settings behind them
 paper/                 paper.md, paper.tex, results_summary.md, figures/
 docs/                  the figure above, and notes/ for the two packages below
 ```
 
-That is about 3,400 lines. Two further packages, eight times that size, belong to another
+That is about 3,900 lines. Two further packages, seven times that size, belong to another
 question and are not part of the result above:
 
 - `risk/` asks whether forest-condition history predicts clearing inside a frontier,
@@ -214,7 +209,7 @@ question and are not part of the result above:
 - `forecast/` is the OpenStreetMap and Hansen ingestion layer for the study that followed,
   planned in `docs/notes/FORECAST-PLAN.md` and unfinished, with `scripts/` holding its two
   PowerShell helpers. Parts of it are built on Windows file APIs. On Linux 8 of its 37
-  modules don't import, and 164 of this repository's 613 tests can't run. GitHub only runs
+  modules don't import, and 164 of this repository's 648 tests can't run. GitHub only runs
   Linux, so those are not shown to pass anywhere here.
 
 `docs/notes/` holds the plans and the adversarial review logs for both, with an index.

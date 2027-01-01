@@ -1,6 +1,6 @@
-# What the test suites need. This is requirements.txt without torch and
-# torchvision: nothing under test loads the model, and those wheels are
-# gigabytes. Install requirements.txt instead to train or classify.
+# What the test suites need, without torch and torchvision, because those
+# wheels are gigabytes. Only tests/test_adabn.py wants torch, and it skips
+# itself without it. To train or classify, install requirements.txt as well.
 pytest
 
 numpy
