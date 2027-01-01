@@ -8,10 +8,10 @@ and the Congo Basin.
 
 The classifier scores **98.3% on EuroSAT**, the European benchmark it was trained on. On
 the eight real sites it agrees with the public record at **F1 0.17** on average. An NDVI
-index, a subtraction of two colour bands with nothing learned in it, scores **0.34** on
+index, a simple ratio of two colour bands with nothing learned in it, scores **0.34** on
 the same squares. At three of the eight sites the classifier finds nothing usable at all.
 
-![Dot plot of F1 against Global Forest Watch at eight deforestation frontiers. Three dots per site: ResNet50 with no adaptation, ResNet50 with AdaBN, and an NDVI difference. The plain ResNet50 sits at 0.00 at Tshopo, Mai-Ndombe and Gran Chaco. Across the eight sites the means are 0.17 for the plain ResNet50, 0.25 with AdaBN and 0.34 for NDVI.](docs/transfer-gap.png)
+![Dot plot of F1 against Global Forest Watch at eight deforestation frontiers. Three dots per site: ResNet50 with no adaptation, ResNet50 with AdaBN, and an NDVI difference. The plain ResNet50 sits at 0.00 at Tshopo, Mai-Ndombe and Gran Chaco. At São Félix its dot is hidden behind the one with AdaBN. Across the eight sites the means are 0.17 for the plain ResNet50, 0.25 with AdaBN and 0.34 for NDVI.](docs/transfer-gap.png)
 
 That gap is what this repository is about. A benchmark number does not travel, and here is
 one case measured end to end instead of asserted.
@@ -26,38 +26,40 @@ cells at Santa Cruz.
 ## What you can check here, and what you cannot
 
 The multi-site run writes `multi_site_results.json` next to the Sentinel-2 composites,
-which are tens of gigabytes and sit outside the repository. **That file is not committed,
+which are several gigabytes and sit outside the repository. **That file is not committed,
 so the per-site numbers below cannot be re-derived here without re-running the pipeline**,
 which needs a free Copernicus account and about a day. `paper/results_summary.md` is the
 record that was kept of those runs.
 
-`pytest` checks everything that can be checked without the imagery:
+`pytest` checks a good part of what can be checked without the imagery:
 
 - **The classifier numbers.** Both confusion matrices were committed as pictures and are
   raw counts, so the accuracy, the macro-F1, every per-class F1 and the Forest recall
   follow by addition: 2,653 of 2,700 for the RGB model, 2,652 for the 13-band one, one
-  image apart. `tests/test_classifier_numbers.py` does the addition and holds this page
-  and the paper to the result.
+  image apart. `tests/test_classifier_numbers.py` does the addition and compares the 98.26%
+  on this page and the numbers in the paper with the result.
 - **Agreement between the four copies of the per-site table**: this page, `paper/paper.md`
   with its intervals, `paper/paper.tex`, and `paper/results_summary.md`. The means, the
   sample standard deviations, the win tally and the Wilcoxon p-values are recomputed from
-  the per-site values rather than quoted.
+  the per-site values for the paper. On this page the tests look at the 24 values of the
+  table and the p-value, not at its last row or at the sentences.
 - **The rules, in two seconds.** How a square becomes reference loss (the 25% fraction, the
   half-open year window, the read window into the Hansen tile), the scoring arithmetic, the
-  Forest to non-Forest rule, the radiometric match and the block bootstrap. I broke each of
-  them on purpose once and watched a test fail.
+  Forest to non-Forest rule, the radiometric match and the block bootstrap. Broken on
+  purpose, most of these make a test fail. Three breaks went unnoticed: another reference
+  colour in the radiometric match, another percentile for the intervals, and a read window
+  that runs past the edge of the tile. The NDVI rule and AdaBN have no test at all.
 
-What no test can reach, because no file records it: the per-site numbers themselves and
-their intervals, the adaptation ablation (AdaBN recovering 99.2% of the accuracy lost to a
-radiometric shift against 28.4% for moment matching), the "72% of a rainforest scene read
-as water" measurement, the composite diagnostics, and the 1.9 times the naive bootstrap
-understates the intervals at Tshopo. The tests hold the documents to each other. They
-cannot vouch for the runs.
+What no test can reach, because only `paper/results_summary.md` has the numbers and not the
+files behind them: the per-site values and their intervals, the adaptation ablation (AdaBN
+recovering 99.2% of the accuracy lost to a radiometric shift against 28.4% for moment
+matching), the "72% of a rainforest scene read as water" measurement and the composite
+diagnostics. The tests hold the tables to each other. They cannot vouch for the runs.
 
 ## The eight sites
 
 F1 against Global Forest Watch, counting a square as lost when at least 25% of its
-30 m pixels are lost in the Hansen record (GFC-2024-v1.12, 2016 to 2024).
+30 m pixels are lost in the Hansen record (GFC-2024-v1.12, loss years 2017 to 2024).
 
 | Site | Biome | CNN | CNN+AdaBN | NDVI |
 |---|---|---|---|---|
@@ -73,9 +75,10 @@ F1 against Global Forest Watch, counting a square as lost when at least 25% of i
 
 Each per-site F1 carries a 95% block bootstrap interval, listed in
 `paper/results_summary.md`. Squares overlap by half (64 px patches on a 32 px stride), so
-the bootstrap resamples 2x2 blocks of squares rather than single ones. The naive
-independent bootstrap reports intervals about 1.9 times too narrow, measured at Tshopo.
-The spreads come from the run's four-decimal values, so recomputing the CNN one from the
+the bootstrap resamples 2x2 blocks of squares rather than single ones. That makes the
+intervals 1.2 to 1.6 times as wide as the naive ones. They may still be too narrow:
+neighbouring blocks share a third of their width, and at Tshopo a bootstrap over squares
+that don't overlap at all came out nearly twice as wide as the naive one. The spreads come from the run's four-decimal values, so recomputing the CNN one from the
 three decimals printed here gives 0.167 rather than 0.168.
 
 No method wins everywhere, and each one fails somewhere I can name. The plain CNN is
@@ -108,18 +111,23 @@ python -m src.train           # two phases: head only, then fine-tune
 python -m src.evaluate        # test metrics + paper/figures/confusion_matrix.png
 ```
 
+**Broken since 31 December 2026:** the AdaBN step stops with a `NameError`, because an import was
+moved and `_adabn_adapt` in `deforestation/classify_patches.py` was left without it. No test runs
+that step, so nothing turned red. The results above are older than that.
+
 The deforestation side needs a free [Copernicus Data Space](https://dataspace.copernicus.eu)
 account for the Sentinel-2 imagery:
 
 ```bash
 python -m deforestation.download_sites       # two dates per site, RGB + NIR
-python -m deforestation.diagnose_composites  # cloud, nodata and NDVI per scene
+python -m deforestation.diagnose_composites  # nodata and NDVI per scene, Windows only
 python -m deforestation.run_all_sites        # CNN / AdaBN / NDVI, scored vs GFW
 python -m deforestation.plot_multisite       # paper/figures/multisite_f1_comparison.png
 ```
 
-Large files default to `C:\Users\josha\ml-data`, the machine this was written on. Set
-`SATCLF_DATA_ROOT` (and `RISK_DATA_ROOT` for `risk/`) to put them anywhere else.
+Large files default to a folder on the Windows machine this was written on. Set
+`SATCLF_DATA_ROOT` (and `RISK_DATA_ROOT` for `risk/`) to put them anywhere else. Three scripts of
+`risk/` still have that folder written into them.
 
 ## How it works
 
@@ -184,27 +192,31 @@ deforestation/         sites.py, patchify, classify_patches, change_detection,
                        ndvi_baseline, validate_gfw, run_all_sites, plot_multisite
 experiments/           da_ablation.py, the controlled domain-adaptation comparison
 tools/                 results_table.py and plot_transfer_gap.py (the figure above)
-tests/                 the reference rule, the scoring, the detectors, the published numbers
+tests/                 the reference rule, the scoring, the change rule, the published tables
 paper/                 paper.md, paper.tex, results_summary.md, figures/
 docs/                  the figure above, and notes/ for the two packages below
 ```
 
-That is about 3,400 lines. Two further packages, eight times that size, are companion
-work on a different question, unfinished, and not part of the result above:
+That is about 3,400 lines. Two further packages, eight times that size, belong to another
+question and are not part of the result above:
 
 - `risk/` asks whether forest-condition history predicts clearing inside a frontier,
-  beyond where clearing already is. It follows `docs/notes/PLAN.md` and its 35 tests pass.
-  It has no published numbers.
-- `forecast/` is the OpenStreetMap and Hansen ingestion layer for that study, with
-  `scripts/` holding its two PowerShell helpers. It is built on Windows file APIs and does
-  not import on Linux or macOS, so those tests skip themselves here. On Windows all of
-  them run, which is something I have not been able to show in CI.
+  beyond where clearing already is. That study is retired, and the code is kept as a record.
+  Its plan is `docs/notes/PLAN.md` and its 35 tests pass.
+- `forecast/` is the OpenStreetMap and Hansen ingestion layer for the study that followed,
+  planned in `docs/notes/FORECAST-PLAN.md` and unfinished, with `scripts/` holding its two
+  PowerShell helpers. Parts of it are built on Windows file APIs. On Linux 8 of its 37
+  modules don't import, and 164 of this repository's 613 tests can't run. GitHub only runs
+  Linux, so those are not shown to pass anywhere here.
 
 `docs/notes/` holds the plans and the adversarial review logs for both, with an index.
 
 ## What this does not do
 
-- 640 m squares cannot see small or linear clearings, which holds recall down everywhere.
+- The classifier learned from European scenes and is applied to tropical forest.
+- EuroSAT is split at random, so squares cut from the same scene can be in both training and
+  test. The 98.3% may owe something to that.
+- 640 m squares cannot see small or linear clearings, which holds recall down.
 - Eight sites give the across-site tests almost no power.
 - The NDVI baseline uses an absolute drop rule, which is the textbook one and is unfair in
   low-NDVI dry forest. A relative rule would be a fairer comparison.
