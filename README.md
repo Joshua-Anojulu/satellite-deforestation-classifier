@@ -1,28 +1,29 @@
 # Satellite deforestation classifier
 
-I take two free satellite pictures of the same piece of forest, one from 2016 and one
-from 2024, and ask an image classifier which 640 m squares stopped being forest. Then I
-check its answers against Global Forest Watch, the public record of where trees were
-really lost. I ran that at eight clearing fronts in Brazil, Bolivia, Paraguay, Indonesia
-and the Congo Basin.
+**An image classifier can be right 98% of the time on its benchmark and be nearly useless
+in a real forest. This project measures how far it falls, and what helps.**
 
-The classifier scores **98.3% on EuroSAT**, the European benchmark it was trained on. On
-the eight real sites it agrees with the public record at **F1 0.17** on average. NDVI, a
-greenness index worked out from red and near-infrared light with nothing learned in it, scores
-**0.34** on the same squares. At three of the eight sites the classifier finds nothing usable at all.
+I take two free satellite pictures of the same piece of forest, one from 2016 and one
+from 2024, and ask the classifier which squares, 640 m wide, stopped being forest. Then I
+check its answers against Global Forest Watch, the public record of where trees were
+really lost. I did that at eight places where forest is being cleared, in Brazil, Bolivia,
+Paraguay, Indonesia and the Congo Basin.
+
+The classifier scores **98.3% on EuroSAT**, the European benchmark it was trained on. In
+the real forests it agrees with the public record at **F1 0.17** on average, where 1 would
+be perfect. At three of the eight sites the classifier finds nothing usable at all. NDVI, a
+greenness index worked out from red and near-infrared light with nothing learned in it,
+scores **0.34** on the same squares.
 
 ![Dot plot of F1 against Global Forest Watch at eight deforestation frontiers. Three dots per site: ResNet50 with no adaptation, ResNet50 with AdaBN, and an NDVI difference. The plain ResNet50 sits at 0.00 at Tshopo, Mai-Ndombe and Gran Chaco. At São Félix its dot is hidden behind the one with AdaBN. Across the eight sites the means are 0.17 for the plain ResNet50, 0.25 with AdaBN and 0.34 for NDVI.](docs/transfer-gap.png)
 
-That gap is what this repository is about. A benchmark number does not travel, and here is
-one case measured end to end instead of asserted.
-
-The repair that helped most costs no labels and no retraining. Recomputing the BatchNorm
-running statistics on each target scene before classifying it (AdaBN) lifts every
+**What helps.** The repair that helped most costs no labels and no retraining. Before the
+model looks for forest, it works out anew what is normal for a picture from this place
+(AdaBN: the BatchNorm running statistics are recomputed on each scene). That lifts every
 collapsed site off zero: Tshopo goes from F1 0.001 to 0.397, with bootstrap intervals that
 do not overlap. At three of the other five it costs a little. It gives the steadiest detector
-of the three without giving the strongest.
-The NDVI baseline has the highest mean and still breaks on its own, finding 2 of 383 loss
-cells at Santa Cruz.
+of the three without giving the strongest. The NDVI baseline has the highest mean and still
+breaks on its own, finding 2 of 383 loss cells at Santa Cruz.
 
 ## What you can check here, and what you cannot
 
