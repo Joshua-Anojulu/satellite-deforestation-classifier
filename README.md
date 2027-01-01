@@ -232,5 +232,7 @@ question and are not part of the result above:
 - EuroSAT: Helber et al., *IEEE JSTARS*, 2019.
 - Forest-loss reference: Hansen et al., *Science*, 2013, through Global Forest Watch.
 - Imagery: Copernicus Sentinel-2 (ESA), via the Copernicus Data Space Ecosystem.
+- Roads, for `forecast/` only: © OpenStreetMap contributors, Open Database License, in the extracts of
+  Geofabrik. This repository keeps counts and checksums of them and no map data.
 
 MIT licensed, see `LICENSE`.
