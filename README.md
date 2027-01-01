@@ -7,9 +7,9 @@ really lost. I ran that at eight clearing fronts in Brazil, Bolivia, Paraguay, I
 and the Congo Basin.
 
 The classifier scores **98.3% on EuroSAT**, the European benchmark it was trained on. On
-the eight real sites it agrees with the public record at **F1 0.17** on average. An NDVI
-index, a simple ratio of two colour bands with nothing learned in it, scores **0.34** on
-the same squares. At three of the eight sites the classifier finds nothing usable at all.
+the eight real sites it agrees with the public record at **F1 0.17** on average. NDVI, a
+greenness index worked out from red and near-infrared light with nothing learned in it, scores
+**0.34** on the same squares. At three of the eight sites the classifier finds nothing usable at all.
 
 ![Dot plot of F1 against Global Forest Watch at eight deforestation frontiers. Three dots per site: ResNet50 with no adaptation, ResNet50 with AdaBN, and an NDVI difference. The plain ResNet50 sits at 0.00 at Tshopo, Mai-Ndombe and Gran Chaco. At São Félix its dot is hidden behind the one with AdaBN. Across the eight sites the means are 0.17 for the plain ResNet50, 0.25 with AdaBN and 0.34 for NDVI.](docs/transfer-gap.png)
 
@@ -36,8 +36,8 @@ record that was kept of those runs.
 - **The classifier numbers.** Both confusion matrices were committed as pictures and are
   raw counts, so the accuracy, the macro-F1, every per-class F1 and the Forest recall
   follow by addition: 2,653 of 2,700 for the RGB model, 2,652 for the 13-band one, one
-  image apart. `tests/test_classifier_numbers.py` does the addition and compares the 98.26%
-  on this page and the numbers in the paper with the result.
+  image apart. `tests/test_classifier_numbers.py` does the addition, compares the numbers
+  in the paper with the result, and looks for the 98.26% on this page.
 - **Agreement between the four copies of the per-site table**: this page, `paper/paper.md`
   with its intervals, `paper/paper.tex`, and `paper/results_summary.md`. The means, the
   sample standard deviations, the win tally and the Wilcoxon p-values are recomputed from
@@ -45,16 +45,17 @@ record that was kept of those runs.
   table and the p-value, not at its last row or at the sentences.
 - **The rules, in two seconds.** How a square becomes reference loss (the 25% fraction, the
   half-open year window, the read window into the Hansen tile), the scoring arithmetic, the
-  Forest to non-Forest rule, the radiometric match and the block bootstrap. Broken on
-  purpose, most of these make a test fail. Three breaks went unnoticed: another reference
-  colour in the radiometric match, another percentile for the intervals, and a read window
-  that runs past the edge of the tile. The NDVI rule and AdaBN have no test at all.
+  Forest to non-Forest rule, the radiometric match and the block bootstrap. Of 26 planted
+  mistakes 9 made a test fail. What goes unnoticed: other settings for the study
+  itself (the fraction, the classes that count as clearing, the size of the blocks), another
+  reference colour or spread in the radiometric match, another percentile for the intervals,
+  and a read window that runs past the edge of the tile. The NDVI rule and AdaBN have no test
+  at all.
 
-What no test can reach, because only `paper/results_summary.md` has the numbers and not the
-files behind them: the per-site values and their intervals, the adaptation ablation (AdaBN
-recovering 99.2% of the accuracy lost to a radiometric shift against 28.4% for moment
-matching), the "72% of a rainforest scene read as water" measurement and the composite
-diagnostics. The tests hold the tables to each other. They cannot vouch for the runs.
+What no test can reach, because the files behind the numbers are not in the repository: the
+per-site values and their intervals, the adaptation ablation (AdaBN recovering 99.2% of the
+accuracy lost to a radiometric shift against 28.4% for moment matching), the "72% of a rainforest scene read as water" measurement and the composite
+diagnostics. The tests hold the documents to each other. They cannot vouch for the runs.
 
 ## The eight sites
 
@@ -76,10 +77,11 @@ F1 against Global Forest Watch, counting a square as lost when at least 25% of i
 Each per-site F1 carries a 95% block bootstrap interval, listed in
 `paper/results_summary.md`. Squares overlap by half (64 px patches on a 32 px stride), so
 the bootstrap resamples 2x2 blocks of squares rather than single ones. That makes the
-intervals 1.2 to 1.6 times as wide as the naive ones. They may still be too narrow:
-neighbouring blocks share a third of their width, and at Tshopo a bootstrap over squares
-that don't overlap at all came out nearly twice as wide as the naive one. The spreads come from the run's four-decimal values, so recomputing the CNN one from the
-three decimals printed here gives 0.167 rather than 0.168.
+intervals 1.2 to 1.6 times as wide as the naive ones, going by the error bars in the paper's
+figure before and after the change. They may still be too narrow: neighbouring blocks share a
+third of their width, and at Tshopo a bootstrap over squares that don't overlap at all came out
+nearly twice as wide as the naive one. The spreads come from the run's four-decimal values, so
+recomputing the CNN one from the three decimals printed here gives 0.167 rather than 0.168.
 
 No method wins everywhere, and each one fails somewhere I can name. The plain CNN is
 bimodal: it collapses at both Congo sites and at Gran Chaco, and scores its best at Mato
@@ -97,7 +99,7 @@ git clone https://github.com/Joshua-Anojulu/satellite-deforestation-classifier
 cd satellite-deforestation-classifier
 uv venv && source .venv/bin/activate     # .venv\Scripts\activate on Windows
 uv pip install -r requirements-dev.txt   # no torch, about 30 seconds
-pytest -q                                # 449 pass, 19 skip on Linux, about 90 seconds
+pytest -q                                # 449 pass, 19 skip on Linux, about 40 seconds
 python tools/plot_transfer_gap.py        # redraws the figure above, byte for byte
 ```
 
@@ -202,7 +204,7 @@ question and are not part of the result above:
 
 - `risk/` asks whether forest-condition history predicts clearing inside a frontier,
   beyond where clearing already is. That study is retired, and the code is kept as a record.
-  Its plan is `docs/notes/PLAN.md` and its 35 tests pass.
+  Its plan is `docs/notes/PLAN.md`, its 35 tests pass, and it has no published numbers.
 - `forecast/` is the OpenStreetMap and Hansen ingestion layer for the study that followed,
   planned in `docs/notes/FORECAST-PLAN.md` and unfinished, with `scripts/` holding its two
   PowerShell helpers. Parts of it are built on Windows file APIs. On Linux 8 of its 37
