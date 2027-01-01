@@ -10,20 +10,23 @@ really lost. I did that at eight places where forest is being cleared, in Brazil
 Paraguay, Indonesia and the Congo Basin.
 
 The classifier scores **98.3% on EuroSAT**, the European benchmark it was trained on. In
-the real forests it agrees with the public record at **F1 0.17** on average, where 1 would
+the real forests its score against the public record is **F1 0.17** on average. F1 is high
+only when a detector finds most of what was lost and raises few false alarms, and 1 would
 be perfect. At three of the eight sites the classifier finds nothing usable at all. NDVI, a
-greenness index worked out from red and near-infrared light with nothing learned in it,
-scores **0.34** on the same squares.
+greenness index worked out from red light and the infrared just beyond it, with nothing
+learned in it, scores **0.34** on the same squares.
 
 ![Dot plot of F1 against Global Forest Watch at eight deforestation frontiers. Three dots per site: ResNet50 with no adaptation, ResNet50 with AdaBN, and an NDVI difference. The plain ResNet50 sits at 0.00 at Tshopo, Mai-Ndombe and Gran Chaco. At São Félix its dot is hidden behind the one with AdaBN. Across the eight sites the means are 0.17 for the plain ResNet50, 0.25 with AdaBN and 0.34 for NDVI.](docs/transfer-gap.png)
 
-**What helps.** The repair that helped most costs no labels and no retraining. Before the
-model looks for forest, it works out anew what is normal for a picture from this place
-(AdaBN: the BatchNorm running statistics are recomputed on each scene). That lifts every
-collapsed site off zero: Tshopo goes from F1 0.001 to 0.397, with bootstrap intervals that
-do not overlap. At three of the other five it costs a little. It gives the steadiest detector
-of the three without giving the strongest. The NDVI baseline has the highest mean and still
-breaks on its own, finding 2 of 383 loss cells at Santa Cruz.
+**What helps.** Two repairs, and neither needs labels or retraining. The first gives every
+picture the colours of the pictures that the model learned from. Without it, most of a
+rainforest was read as water, so all the classifier's scores here include it. For the
+second, the model works out anew what is normal for a picture from this place before it
+looks for forest (AdaBN: the BatchNorm running statistics are recomputed on each scene).
+That lifts every collapsed site off zero: Tshopo goes from F1 0.001 to 0.397, with bootstrap
+intervals that do not overlap. At three of the other five the score drops, by 0.03 at most.
+It gives the steadiest detector of the three without giving the strongest. The NDVI baseline
+has the highest mean and still breaks on its own, finding 2 of 383 loss cells at Santa Cruz.
 
 ## What you can check here, and what you cannot
 
@@ -43,8 +46,8 @@ record that was kept of those runs.
 - **Agreement between the four copies of the per-site table**: this page, `paper/paper.md`
   with its intervals, `paper/paper.tex`, and `paper/results_summary.md`. The means, the
   sample standard deviations, the win tally and the Wilcoxon p-values are recomputed from
-  the per-site values for the paper. On this page the tests look at the 24 values of the
-  table and the p-value, not at its last row or at the sentences.
+  the per-site values for the paper. On this page these tests look at the 24 values of the
+  table and the p-value, not at its last row or at the sentences around it.
 - **The rules, in two seconds.** How a square becomes reference loss (the 25% fraction, the
   half-open year window, the read window into the Hansen tile), the scoring arithmetic, the
   Forest to non-Forest rule, the radiometric match and the block bootstrap. Of 26 planted
@@ -78,12 +81,13 @@ F1 against Global Forest Watch, counting a square as lost when at least 25% of i
 
 Each per-site F1 carries a 95% block bootstrap interval, listed in
 `paper/results_summary.md`. Squares overlap by half (64 px patches on a 32 px stride), so
-the bootstrap resamples 2x2 blocks of squares rather than single ones. That makes the
-intervals up to 1.6 times as wide as the naive ones, going by the error bars in the paper's
-figure before and after the change. They may still be too narrow: neighbouring blocks share a
-third of their width, and at Tshopo a bootstrap over squares that don't overlap at all came out
-nearly twice as wide as the naive one. The spreads come from the run's four-decimal values, so
-recomputing the CNN one from the three decimals printed here gives 0.167 rather than 0.168.
+two neighbours are not two separate pieces of evidence, and the bootstrap draws blocks of
+2x2 squares rather than single ones. In the paper's figure that made the error bars up to
+1.6 times as long. The intervals may still be too narrow, because neighbouring blocks
+overlap too, by a third of their width. At Tshopo a bootstrap over squares that don't
+overlap at all came out nearly twice as wide as the one over single squares. The spreads
+come from the run's four-decimal values, so recomputing the CNN one from the three decimals
+printed here gives 0.167 rather than 0.168.
 
 No method wins everywhere, and each one fails somewhere I can name. The plain CNN is
 bimodal: it collapses at both Congo sites and at Gran Chaco, and scores its best at Mato
@@ -145,14 +149,14 @@ and the deforestation pipeline stays on RGB.
 
 ![EuroSAT confusion matrix, 10 by 10, 2,700 test images, 2,653 on the diagonal. The largest off-diagonal entry is 7 rivers read as highways.](paper/figures/confusion_matrix.png)
 
-**The colours first.** EuroSAT was built from hazier, less corrected
-Sentinel-2 imagery, global RGB mean around (86, 97, 103) with a blue cast. A plain render
-of modern Level-2A reflectance looks nothing like that to the model, and it labelled most
-of a Rondônia rainforest scene as water. Rescaling each channel of each scene so its mean
-and standard deviation match EuroSAT's fixes it. Both dates are matched to the same
-reference, which also puts them on a common radiometry so the change between them is not
-an artefact of the render. Compositing gaps are excluded from the statistics, or a gappy
-scene pulls its own match toward black.
+**The colours first.** EuroSAT was built from hazier, less corrected Sentinel-2 imagery,
+global RGB mean around (86, 97, 103) with a blue cast. A plain render of modern Level-2A
+reflectance looks nothing like that to the model, and it labelled most of a Rondônia
+rainforest scene as water. Rescaling each channel of each scene so its mean and standard
+deviation match EuroSAT's (moment matching) took the water down to about 1%. Both dates are
+matched to the same reference, which also puts them on a common radiometry so the change
+between them is not an artefact of the render. Compositing gaps are excluded from the
+statistics, or a gappy scene pulls its own match toward black.
 
 **Change detection.** Each date is tiled into 64 px (640 m) georeferenced squares on a
 32 px stride, classified, and a square is flagged when it was Forest in 2016 and one of
@@ -171,8 +175,8 @@ and absent from the reference, and a detector that catches it is charged a false
 **Adaptation.** AdaBN puts every BatchNorm layer into cumulative-average mode, runs the
 target scene's patches through the model once with no labels, and keeps the resulting
 statistics. In a controlled ablation on shifted EuroSAT test images it recovered 99.2% of
-the accuracy lost to a nonlinear radiometric shift, against 28.4% for moment matching and
-nothing at all for histogram matching.
+the accuracy lost to a nonlinear radiometric shift, against 28.4% for moment matching, which
+can only shift and stretch each colour, and nothing at all for histogram matching.
 
 ## What is corrected against the usual EuroSAT tutorial
 
