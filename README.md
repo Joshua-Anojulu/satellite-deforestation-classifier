@@ -49,8 +49,8 @@ record that was kept of those runs.
   mistakes 9 made a test fail. What goes unnoticed: other settings for the study
   itself (the fraction, the classes that count as clearing, the size of the blocks), another
   reference colour or spread in the radiometric match, another percentile for the intervals,
-  and a read window that runs past the edge of the tile. The NDVI rule and AdaBN have no test
-  at all.
+  and a read window that runs past the edge of the tile. Of the NDVI rule only the threshold is
+  tested, and AdaBN has no test at all.
 
 What no test can reach, because the files behind the numbers are not in the repository: the
 per-site values and their intervals, the adaptation ablation (AdaBN recovering 99.2% of the
@@ -77,7 +77,7 @@ F1 against Global Forest Watch, counting a square as lost when at least 25% of i
 Each per-site F1 carries a 95% block bootstrap interval, listed in
 `paper/results_summary.md`. Squares overlap by half (64 px patches on a 32 px stride), so
 the bootstrap resamples 2x2 blocks of squares rather than single ones. That makes the
-intervals 1.2 to 1.6 times as wide as the naive ones, going by the error bars in the paper's
+intervals up to 1.6 times as wide as the naive ones, going by the error bars in the paper's
 figure before and after the change. They may still be too narrow: neighbouring blocks share a
 third of their width, and at Tshopo a bootstrap over squares that don't overlap at all came out
 nearly twice as wide as the naive one. The spreads come from the run's four-decimal values, so
