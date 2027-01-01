@@ -16,10 +16,11 @@ greenness index worked out from red and near-infrared light with nothing learned
 That gap is what this repository is about. A benchmark number does not travel, and here is
 one case measured end to end instead of asserted.
 
-The one repair that works costs no labels and no retraining. Recomputing the BatchNorm
+The repair that helped most costs no labels and no retraining. Recomputing the BatchNorm
 running statistics on each target scene before classifying it (AdaBN) lifts every
 collapsed site off zero: Tshopo goes from F1 0.001 to 0.397, with bootstrap intervals that
-do not overlap. It gives the steadiest detector of the three without giving the strongest.
+do not overlap. At three of the other five it costs a little. It gives the steadiest detector
+of the three without giving the strongest.
 The NDVI baseline has the highest mean and still breaks on its own, finding 2 of 383 loss
 cells at Santa Cruz.
 
@@ -87,7 +88,7 @@ No method wins everywhere, and each one fails somewhere I can name. The plain CN
 bimodal: it collapses at both Congo sites and at Gran Chaco, and scores its best at Mato
 Grosso (0.479), a mechanised soy frontier with large clean clearings, the closest thing in
 the set to EuroSAT's own imagery. NDVI takes the highest mean and wins five sites, then
-collapses in Chiquitano dry forest where the absolute 0.2-drop rule has no range to work
+collapses at Santa Cruz, in Chiquitano dry forest, where the absolute 0.2-drop rule has no range to work
 in. Across sites the plain CNN trails NDVI at the edge of significance (Wilcoxon p=0.055,
 n=8); no other pair separates. Eight sites is too few for the across-site tests to say
 much, which is why the per-site intervals carry the argument.
@@ -143,7 +144,7 @@ and the deforestation pipeline stays on RGB.
 
 ![EuroSAT confusion matrix, 10 by 10, 2,700 test images, 2,653 on the diagonal. The largest off-diagonal entry is 7 rivers read as highways.](paper/figures/confusion_matrix.png)
 
-**The step that makes it work at all.** EuroSAT was built from hazier, less corrected
+**The colours first.** EuroSAT was built from hazier, less corrected
 Sentinel-2 imagery, global RGB mean around (86, 97, 103) with a blue cast. A plain render
 of modern Level-2A reflectance looks nothing like that to the model, and it labelled most
 of a Rondônia rainforest scene as water. Rescaling each channel of each scene so its mean
@@ -163,7 +164,7 @@ confidence for a higher-precision alert mode.
 scene's window, and aggregated onto the same square grid. A square counts as reference loss
 when at least `f` of its 30 m pixels record loss in the half-open window (2016, 2024].
 Half-open because the 2016 composite is a June to September median, so clearing labelled
-2016 is already partly visible in it. The cost is that late-2016 clearing is invisible in A
+2016 is already partly visible in it. The cost is that late-2016 clearing is invisible in the 2016 picture
 and absent from the reference, and a detector that catches it is charged a false positive.
 
 **Adaptation.** AdaBN puts every BatchNorm layer into cumulative-average mode, runs the
