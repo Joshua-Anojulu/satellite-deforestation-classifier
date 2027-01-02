@@ -1,8 +1,8 @@
-name: clear
+name: raw
 
 on:
   push:
-    branches: [dino-backbone-clear]
+    branches: [look-l1c]
 
 permissions:
   contents: read
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   pictures:
-    name: clear pictures of ${{ matrix.site }}
+    name: eurosat pictures of ${{ matrix.site }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -33,7 +33,7 @@ jobs:
           uv pip install --python .venv/bin/python timm numpy rasterio requests scikit-learn scipy matplotlib seaborn pillow
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           echo "SATCLF_DATA_ROOT=$PWD/data" >> "$GITHUB_ENV"
-      - run: python -m deforestation.download_open --clear "${{ matrix.site }}"
+      - run: python -m deforestation.download_open --kind eurosat "${{ matrix.site }}"
       - run: python -m deforestation.diagnose_composites | grep -E "site_date|${{ matrix.site }}"
       - run: cat data/deforestation/sites/*.json
       - name: Thumbnails for the first look
@@ -43,7 +43,7 @@ jobs:
           from pathlib import Path
           import numpy as np, rasterio
           from PIL import Image
-          from deforestation.patchify import _moment_match
+          from deforestation.patchify import _as_eurosat as _moment_match
           for path in sorted(Path("data/deforestation/sites").glob("*.tif")):
               with rasterio.open(path) as scene:
                   seen = _moment_match(scene.read([1, 2, 3]).astype(np.float32))

@@ -16,7 +16,7 @@ LEFT, TOP, ZONE = 300_000, 8_900_000, 32720
 
 
 def scene(day="2016-07-01", tile="20LMP", cloud=10.0, version="02.12", zone=ZONE, clock="14:07:11", **assets):
-    return {"id": f"{day} {tile} {version}", "assets": {band: {"href": path} for band, path in assets.items()},
+    return {"id": f"S2A {day} {tile} {version}", "assets": {band: {"href": path} for band, path in assets.items()},
             "properties": {"datetime": f"{day}T{clock}.024000Z", "s2:mgrs_tile": tile, "eo:cloud_cover": cloud,
                            "s2:processing_baseline": version, "proj:epsg": zone}}
 
@@ -73,7 +73,7 @@ def test_what_was_photographed_on_one_day_is_one_picture():
 
 @pytest.mark.parametrize("version, has", [("02.12", False), ("03.01", False), ("04.00", True), ("05.11", True), ("10.00", True)])
 def test_the_thousand_is_in_every_version_since_the_fourth(version, has):
-    assert archive.shifted(scene(version=version)) is has
+    assert archive.shifted(version) is has
 
 
 def test_one_day_takes_the_shift_off_and_keeps_nothing_apart_from_dark():
@@ -180,12 +180,13 @@ def test_a_site_comes_out_as_the_median_in_red_green_blue_and_near_infrared(tmp_
         assert out.descriptions == ("B04", "B03", "B02", "B08")
         assert [int(v) for v in out.read()[:, 69, 8]] == [410, 310, 210, 810]        # the middle one is the last day, 10 brighter
         assert (out.crs.to_epsg(), out.transform.c, out.transform.f, out.res) == (ZONE, LEFT, TOP, (10, 10))
+        assert out.tags()["LEVEL"] == "2A"
     assert len(given) == 12 and all(href.endswith("?a=b") for href in given)
     record = json.loads((tmp_path / "rondonia_2024.json").read_text())
     assert list(record["days"]) == ["2024-07-01", "2024-07-11", "2024-07-21"]
     assert record["scenes_in_the_period"] == 4
     assert record["days"]["2024-07-21"] == {"share_of_the_box": 1.0, "scenes": [
-        {"id": "2024-07-21 20LMP 05.11", "cloud": 10.0, "processing": "05.11"}]}
+        {"id": "S2A 2024-07-21 20LMP 05.11", "cloud": 10.0, "processing": "05.11"}]}
 
 
 def test_without_the_clouds_every_scene_counts_and_its_cloudy_pixels_don_t(tmp_path, monkeypatch):
@@ -200,11 +201,86 @@ def test_without_the_clouds_every_scene_counts_and_its_cloudy_pixels_don_t(tmp_p
     monkeypatch.setattr(archive.requests, "get", lambda url, timeout: Answer({"token": ""}))
     straight = archive.read
     monkeypatch.setattr(archive, "read", lambda href, *where, **how: straight(href.removesuffix("?"), *where, **how))
-    archive.download("rondonia", ("2016-06-01", "2016-09-30"), "2016", tmp_path, clear=True)
+    archive.download("rondonia", ("2016-06-01", "2016-09-30"), "2016", tmp_path, "clear")
     with rasterio.open(tmp_path / "rondonia_2016.tif") as out:
         assert out.read(1).tolist() == [[200, 200, 500, 500]] * 2     # a quarter of the way from 100 to 500, and one day alone
     record = json.loads((tmp_path / "rondonia_2016.json").read_text())
-    assert (record["max_cloud"], record["never_clear"], len(record["days"])) == (100, 0.0, 3)
+    assert (record["kind"], record["max_cloud"], record["never_clear"], len(record["days"])) == ("clear", 100, 0.0, 3)
+
+
+def bucket(*names):
+    """Google's listing, as far as it is used here: folders up to the next slash, or the files below a folder."""
+    def get(url, params, timeout):
+        assert url == "https://storage.googleapis.com/storage/v1/b/gcp-public-data-sentinel-2/o"
+        below = [name for name in names if name.startswith(params["prefix"])]
+        if "delimiter" in params:
+            cut = len(params["prefix"])
+            return Answer({"prefixes": sorted({name[:name.index("/", cut) + 1] for name in below})} if below else {})
+        return Answer({"items": [{"name": name} for name in below]} if below else {})
+    return get
+
+
+def product(version, made, bands=archive.BANDS, when="20160701T140711"):
+    folder = f"tiles/20/L/MP/S2A_MSIL1C_{when}_N{version}_R110_T20LMP_{made}.SAFE/GRANULE/L1C_T20LMP_A1_{when}"
+    return [f"{folder}/IMG_DATA/T20LMP_{when}_{band}.jp2" for band in bands] + [f"{folder}/QI_DATA/MSK_DETFOO_{bands[0]}.jp2"]
+
+
+def test_the_twin_is_the_newest_version_of_the_same_photograph(monkeypatch):
+    names = product("0204", "20160902T010101") + product("0201", "20170101T000000") + product("0204", "20161001T034534")
+    names += product("0500", "20230101T000000", when="20160701T150000")                   # another photograph of that day
+    monkeypatch.setattr(archive.requests, "get", bucket(*names))
+    bands, version = archive.twin(scene())
+    assert version == "02.04"
+    assert bands == {band: f"https://storage.googleapis.com/gcp-public-data-sentinel-2/{name}"
+                     for band, name in zip(archive.BANDS, product("0204", "20161001T034534"))}
+
+
+def test_it_says_so_if_there_is_no_twin_or_half_of_one(monkeypatch):
+    monkeypatch.setattr(archive.requests, "get", bucket())
+    with pytest.raises(RuntimeError, match="no Level-1C twin of S2A 2016-07-01 20LMP 02.12"):
+        archive.twin(scene())
+    monkeypatch.setattr(archive.requests, "get", bucket(*product("0204", "20161001T034534", bands=("B04", "B02"))))
+    with pytest.raises(RuntimeError, match=r"only the bands \['B02', 'B04'\]"):
+        archive.twin(scene())
+
+
+def test_the_third_kind_takes_the_light_from_the_twin_and_the_clouds_from_the_map(tmp_path, monkeypatch):
+    """Two days. On the second one the map sees a cloud on the right. The twin is brighter than the scene, and the later
+    of the two has ESA's thousand in it although the scene has not."""
+    found, twins = [], {}
+    for day, tone, version, classes in (("2016-07-01", 700, "02.04", [[4, 4]]), ("2016-07-11", 1900, "05.00", [[4, 9]])):
+        bands = {band: write(tmp_path / f"{day}{band}.tif", np.full((2, 4), 50)) for band in archive.BANDS}
+        found.append(scene(day, SCL=write(tmp_path / f"{day}SCL.tif", classes, size=20), **bands))
+        twins[found[-1]["id"]] = {band: write(tmp_path / f"{day}{band}twin.tif", np.full((2, 4), tone)) for band in archive.BANDS}, version
+    monkeypatch.setattr(archive, "grid", lambda box: (ZONE, LEFT, TOP, 4, 2))
+    monkeypatch.setattr(archive, "search", lambda box, period: found)
+    monkeypatch.setattr(archive, "twin", lambda scene: twins[scene["id"]])
+    monkeypatch.setattr(archive.requests, "get", lambda url, timeout: Answer({"token": ""}))
+    straight = archive.read
+    monkeypatch.setattr(archive, "read", lambda href, *where, **how: straight(href.removesuffix("?"), *where, **how))
+    archive.download("rondonia", ("2016-06-01", "2016-09-30"), "2016", tmp_path, "eurosat")
+    with rasterio.open(tmp_path / "rondonia_2016.tif") as out:
+        assert out.read(3).tolist() == [[750, 750, 700, 700]] * 2         # a quarter of the way from 700 to 900, and 700 alone
+        assert out.tags()["LEVEL"] == "1C"
+    record = json.loads((tmp_path / "rondonia_2016.json").read_text())
+    assert [s["processing"] for day in record["days"].values() for s in day["scenes"]] == ["02.04", "05.00"]
+
+
+def test_level_1c_is_rendered_by_the_command_that_eurosat_was_made_with(tmp_path):
+    """gdal_translate -ot Byte -scale 0 2750 1 255: 0 becomes 1, 2750 becomes 255, and what is brighter stays white.
+    The same numbers as Level-2A are matched to the colours of EuroSAT instead."""
+    from deforestation import patchify
+    numbers = np.tile(np.array([0, 1375, 2750, 9000], dtype=np.float32), (64, 16))
+    for level in ("1C", "2A"):
+        with rasterio.open(tmp_path / f"{level}.tif", "w", driver="GTiff", width=64, height=64, count=4, dtype="float32",
+                           crs=f"EPSG:{ZONE}", transform=from_origin(LEFT, TOP, 10, 10)) as out:
+            out.write(np.stack([numbers, numbers / 2, numbers, numbers]))
+            out.update_tags(LEVEL=level)
+        patchify.patchify(str(tmp_path / f"{level}.tif"), str(tmp_path / f"{level}.npz"))
+    raw, matched = (np.load(tmp_path / f"{level}.npz")["patches"][0] for level in ("1C", "2A"))
+    assert raw[0, :4].tolist() == [[1, 1, 1], [128, 64, 128], [255, 128, 255], [255, 255, 255]]
+    assert np.array_equal(matched, patchify._moment_match(np.stack([numbers, numbers / 2, numbers])).transpose(1, 2, 0))
+    assert not np.array_equal(matched, raw)
 
 
 def test_it_says_so_when_every_scene_is_too_cloudy(tmp_path, monkeypatch):
@@ -216,8 +292,8 @@ def test_it_says_so_when_every_scene_is_too_cloudy(tmp_path, monkeypatch):
 def test_both_years_are_asked_for_as_in_the_study_and_only_once(tmp_path, monkeypatch):
     asked = []
     monkeypatch.setattr(archive, "OUT_DIR", str(tmp_path))
-    monkeypatch.setattr(archive, "download", lambda key, period, tag, folder, clear: asked.append((key, period, tag, clear)))
+    monkeypatch.setattr(archive, "download", lambda key, period, tag, folder, kind: asked.append((key, period, tag, kind)))
     (tmp_path / "tshopo_drc_2016.json").touch()
     archive.main("tshopo_drc")
-    archive.main("tshopo_drc", clear=True)
-    assert asked == [("tshopo_drc", ("2024-06-01", "2024-09-30"), "2024", clear) for clear in (False, True)]
+    archive.main("tshopo_drc", "eurosat")
+    assert asked == [("tshopo_drc", ("2024-06-01", "2024-09-30"), "2024", kind) for kind in ("study", "eurosat")]

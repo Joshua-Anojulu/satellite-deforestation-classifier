@@ -16,6 +16,11 @@ dates to a common radiometry for fair change detection.
 (Verified empirically: without matching, a 2016 Rondonia forest scene classified
 as ~72% SeaLake; with matching, ~25% Forest + vegetation/pasture/crop, ~1% water.)
 
+A composite that is made of Level-1C scenes (`download_open --kind eurosat` marks it with the tag
+LEVEL=1C) needs none of this. EuroSAT was cut from Level-1C, and its authors give the command that
+made the pictures: gdal_translate -ot Byte -scale 0 2750 1 255 -b 4 -b 3 -b 2. Such a scene is
+rendered like that, the same for every scene, so a dark forest stays as dark as it is.
+
 Input  : an RGB GeoTIFF with bands in order (B04=red, B03=green, B02=blue).
 Output : an .npz with patches (N,64,64,3 uint8), (row,col) grid indices,
          geographic bounds, grid shape and CRS.
@@ -57,6 +62,11 @@ def _moment_match(scene: np.ndarray) -> np.ndarray:
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
+def _as_eurosat(scene: np.ndarray) -> np.ndarray:
+    """scene: (3,H,W) Level-1C numbers. github.com/phelber/EuroSAT, "How to create the RGB version"."""
+    return np.clip(np.rint(1 + scene * (254 / 2750)), 1, 255).astype(np.uint8)
+
+
 def patchify(tif_path: str, out_npz: str, stride: int = PATCH) -> None:
     with rasterio.open(tif_path) as src:
         if src.count < 3:
@@ -65,7 +75,8 @@ def patchify(tif_path: str, out_npz: str, stride: int = PATCH) -> None:
         transform = src.transform
         scene = src.read([1, 2, 3]).astype(np.float32)  # (3,H,W) natural R,G,B
 
-        matched = _moment_match(scene)                  # (3,H,W) uint8
+        render = _as_eurosat if src.tags().get("LEVEL") == "1C" else _moment_match
+        matched = render(scene)                         # (3,H,W) uint8
         img = np.transpose(matched, (1, 2, 0))          # (H,W,3)
 
         # Slide a 64px (640m) window with the given stride. stride==PATCH gives
@@ -90,7 +101,7 @@ def patchify(tif_path: str, out_npz: str, stride: int = PATCH) -> None:
         grid_shape=np.array([n_rows, n_cols], dtype=np.int32),
         crs=np.array(crs),
     )
-    print(f"Wrote {len(patches)} patches ({n_rows}x{n_cols} grid), EuroSAT-matched -> {out_npz}")
+    print(f"Wrote {len(patches)} patches ({n_rows}x{n_cols} grid), {render.__name__[1:]} -> {out_npz}")
 
 
 if __name__ == "__main__":
