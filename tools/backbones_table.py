@@ -1,11 +1,11 @@
-"""The comparison of docs/backbones.md, from the result files of a run to the tables.
+"""The tables of docs/backbones.md, from the result files of a run.
 
     python -m tools.backbones_table collect scores/    # after the workflow "study": writes paper/backbones.json
     python -m tools.backbones_table                    # prints the tables from there
 
 paper/backbones.json keeps counts and no scores: how many squares a classifier flagged, how
 many of those were really lost, and how many were lost in all. Everything else follows by
-arithmetic, so anybody can do it again, and tests/test_backbones_table.py does.
+arithmetic. tests/test_backbones_table.py does it again and holds the page to it.
 """
 from __future__ import annotations
 
@@ -22,8 +22,16 @@ from deforestation.run_all_sites import HEADLINE, STRIDE  # noqa: E402
 from deforestation.sites import SITES  # noqa: E402
 
 DATA = Path(__file__).resolve().parents[1] / "paper" / "backbones.json"
-PLACES = [key for key in SITES if not SITES[key].get("exclude")]
+PLACES = {"rondonia": "Rondônia", "sao_felix_xingu": "São Félix", "mato_grosso": "Mato Grosso", "riau_sumatra": "Riau",
+          "tshopo_drc": "Tshopo", "mai_ndombe_drc": "Mai-Ndombe", "santa_cruz_bolivia": "Santa Cruz",
+          "gran_chaco_paraguay": "Gran Chaco"}                      # in the order of the README
 WAYS = {"cnn": "as it comes", "adabn": "with AdaBN", "taught": "taught the question"}
+SEEDS = [f"resnet50-{seed}" for seed in range(42, 47)]
+CLASSIFIERS = {"resnet50": "ResNet50, trained on EuroSAT (5 times)", "resnet50_frozen": "ResNet50, frozen",
+               "dinov2_small": "DINOv2 small, frozen", "dinov2_base": "DINOv2 base, frozen"}
+TAUGHT = {"greenness": "greenness, no network", "colours": "colours, no network", "resnet50_frozen": "ResNet50, frozen",
+          "dinov2_small": "DINOv2 small, frozen", "dinov2_base": "DINOv2 base, frozen"}
+HEADS = {"study": "as in the study", "clear": "without the clouds", "eurosat": "in EuroSAT's light"}
 
 
 def squares(site: str) -> int:
@@ -32,7 +40,7 @@ def squares(site: str) -> int:
     return across * down
 
 
-def f1(flagged: int, right: int, lost: int) -> float:
+def f1(flagged: int, right: int, lost: int, all_: int = 0) -> float:
     return 2 * right / (flagged + lost) if flagged + lost else 0.0
 
 
@@ -66,29 +74,75 @@ def collect(folder: Path) -> dict:
 
 
 def scores(data: dict, kind: str, name: str, how=f1) -> dict[str, float]:
+    """The score at each site."""
     lost = data["lost"]
-    if name == "every square":
-        counts = {site: [squares(site), lost[site]] for site in PLACES}
-    else:
-        counts = data["flagged"][kind][name]
-    more = (lambda site: ()) if how is f1 else (lambda site: (squares(site),))
-    return {site: how(*counts[site], lost[site], *more(site)) for site in PLACES if site in counts}
+    every = {site: [squares(site), lost[site]] for site in PLACES}
+    counts = every if name == "every square" else data["flagged"][kind][name]
+    return {site: how(*counts[site], lost[site], squares(site)) for site in PLACES}
 
 
-def table(data: dict, kind: str, how=f1) -> str:
-    names = ["every square", *data["flagged"][kind]]
-    rows = ["| | " + " | ".join(SITE for SITE in PLACES) + " | mean |", "|---" * (len(PLACES) + 2) + "|"]
-    for name in names:
+def overall(data: dict, kind: str, name: str, how=f1) -> float:
+    return mean(scores(data, kind, name, how).values())
+
+
+def five(data: dict, kind: str, way: str, how=f1) -> list[float]:
+    """The mean over the sites for each of the five ResNet50s, from the lowest to the highest."""
+    return sorted(overall(data, kind, f"{seed}, {way}", how) for seed in SEEDS)
+
+
+def cell(data, kind, model, way, how):
+    if model != "resnet50":
+        return f"{overall(data, kind, model + ', ' + way, how):.2f}"
+    got = five(data, kind, way, how)
+    return f"{mean(got):.2f} ({got[0]:.2f} to {got[-1]:.2f})"
+
+
+def table(head, rows):
+    return "\n".join("| " + " | ".join(row) + " |" for row in ([*head], ["---"] * len(head), *rows))
+
+
+def swapped(data, how=f1):
+    """One row a classifier, one column a kind of pictures and a way to use it: the mean over the eight sites."""
+    ways = ("as it comes", "with AdaBN")
+    head = ["", *(f"{HEADS[kind]}, {way}" for kind in KINDS for way in ways)]
+    rows = [[label, *(cell(data, kind, model, way, how) for kind in KINDS for way in ways)] for model, label in CLASSIFIERS.items()]
+    ndvi, every = (["NDVI's rule", *(value for kind in KINDS for value in (f"{overall(data, kind, 'ndvi', how):.2f}", ""))],
+                   ["every square called lost", *(value for kind in KINDS for value in (f"{overall(data, kind, 'every square', how):.2f}", ""))])
+    return table(head, [*rows, ndvi, every])
+
+
+def by_site(data, kind, names, how=f1):
+    """One row a detector, one column a site. `names`: {what the data calls it: what the table calls it}."""
+    rows = []
+    for name, label in names.items():
         got = scores(data, kind, name, how)
-        cells = [f"{got[site]:.3f}" if site in got else "" for site in PLACES]
-        rows.append(f"| {name} | " + " | ".join(cells) + f" | {mean(got.values()):.3f} |" if got else f"| {name} |")
-    return "\n".join(rows)
+        rows.append([label, *(f"{got[site]:.2f}" for site in PLACES), f"{mean(got.values()):.2f}"])
+    return table(["", *PLACES.values(), "mean"], rows)
+
+
+def taught(data, how=f1):
+    names = {f"{name}, {WAYS['taught']}": label for name, label in TAUGHT.items()} | {"ndvi": "NDVI's rule, not taught"}
+    return table(["", *HEADS.values()],
+                 [[label, *(f"{overall(data, kind, name, how):.2f}" for kind in KINDS)] for name, label in names.items()])
+
+
+def page(data: dict) -> dict[str, str]:
+    """Every table of docs/backbones.md, by name."""
+    per_site = {f"{seed}, as it comes": f"ResNet50, seed {seed[-2:]}" for seed in SEEDS}
+    lessons = {f"{name}, {WAYS['taught']}": label for name, label in TAUGHT.items()}
+    return {
+        "swapped, F1": swapped(data),
+        "swapped, correlation": swapped(data, correlation),
+        "swapped, by site": by_site(data, "study", per_site | {"dinov2_small, as it comes": "DINOv2 small", "ndvi": "NDVI's rule",
+                                                                "every square": "every square"}),
+        "taught, F1": taught(data),
+        "taught, correlation": taught(data, correlation),
+        "taught, by site": by_site(data, "study", lessons | {"ndvi": "NDVI's rule, not taught"}),
+    }
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["collect"]:
         DATA.write_text(json.dumps(collect(Path(sys.argv[2])), indent=1) + "\n")
-    told = json.loads(DATA.read_text())
-    for kind in KINDS:
-        if kind in told["flagged"]:
-            print(f"\nF1 on the pictures \"{kind}\"\n{table(told, kind)}\n\nCorrelation\n{table(told, kind, correlation)}")
+    for name, text in page(json.loads(DATA.read_text())).items():
+        print(f"\n{name}\n\n{text}")
