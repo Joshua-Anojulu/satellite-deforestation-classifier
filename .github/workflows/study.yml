@@ -73,11 +73,11 @@ jobs:
         seed: [42, 43, 44, 45, 46]
     steps:
       - name: Is this processor fast enough?
-        # Without bfloat16 the training takes longer than the six hours that a job may run.
-        # Machines differ, so "Re-run failed jobs" finds another one.
+        # A job may run for six hours. On the faster half of GitHub's machines a training takes three and a half
+        # to four, on the others it doesn't make it. So it stops here at once, and "Re-run failed jobs" draws again.
         run: |
           lscpu | grep "Model name"
-          grep -q avx512_bf16 /proc/cpuinfo
+          grep -qE "amx_bf16|avx512_vp2intersect" /proc/cpuinfo
       - *checkout
       - *uv
       - *install

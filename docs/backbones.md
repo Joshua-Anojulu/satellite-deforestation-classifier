@@ -170,7 +170,9 @@ pictures without the clouds. It got one try at each of twelve places that nobody
 ## Do it again
 
 `.github/workflows/study.yml` does all three from nothing on GitHub's free machines, without an account anywhere else: fork the
-repository, open Actions, study, Run workflow. On your own computer the second and the third are
+repository, open Actions, study, Run workflow. Only about half of GitHub's machines are fast enough for the five
+trainings. One that lands on a slow machine stops at once, and "Re-run failed jobs" draws again. On your own
+computer the second and the third are
 
 ```bash
 python -m deforestation.download_open --kind clear            # the eight sites, without the clouds
