@@ -154,6 +154,21 @@ def test_any_box_becomes_a_picture_and_a_map(here, tmp_path, capsys):
     assert flagged[0] > flagged[1] and np.abs(row[1832 + 200] - row[916 + 200]).max() < 15
 
 
+@pytest.mark.parametrize("box, why", [
+    ((-63.1, -10.0, -62.85, -9.78), ""), ((-62.85, -10.0, -63.1, -9.78), "order"), ((-63.1, -9.78, -62.85, -10.0), "order"),
+    ((-10.0, -63.1, -9.78, -62.85), ""), ((-63.1, -10.0, -62.5, -9.78), "0.5 degrees"), ((-63.1, -10.0, -62.85, -9.995), "0.01")])
+def test_a_box_that_can_t_be_looked_at(box, why):
+    assert why in watch.trouble(*box) and bool(why) == bool(watch.trouble(*box))
+
+
+def test_it_says_when_a_box_lies_where_the_layer_has_never_been(here, capsys):
+    watch.look_at([BOX[side] for side in ("west", "south", "east", "north")])
+    assert "Careful" not in capsys.readouterr().out
+    north = {"west": 10.01, "south": 46.01, "east": 10.06, "north": 46.05}
+    watch.look_at([north[side] for side in ("west", "south", "east", "north")])
+    assert "between 22 degrees south and 1 north, and tried nowhere else" in capsys.readouterr().out
+
+
 def test_a_square_lies_where_it_says(here, tmp_path):
     (tmp_path / "sites").mkdir()
     watch.fetch("here")

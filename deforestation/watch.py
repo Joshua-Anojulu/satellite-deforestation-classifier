@@ -23,7 +23,7 @@ from deforestation import learn_change, ndvi_baseline
 from deforestation.download_open import METRES, download
 from deforestation.download_sites import PERIOD_A, PERIOD_B
 from deforestation.patchify import PATCH
-from deforestation.places import DRAWN
+from deforestation.places import DRAWN, NORTH, SOUTH
 from deforestation.run_all_sites import HEADLINE, SITES_DIR, STRIDE, folder
 from deforestation.sites import SITES
 from deforestation.validate_gfw import score
@@ -96,7 +96,19 @@ def paint(key, *flagged, width=900, across=3, gap=16):
     return out
 
 
+def trouble(west, south, east, north):
+    """What is wrong with a box, if anything."""
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        return "the order is west south east north, in degrees"
+    if not 0.01 <= min(east - west, north - south) <= max(east - west, north - south) <= 0.5:
+        return "a side has to be between 0.01 and 0.5 degrees long, so between 1 and 55 km"
+    return ""
+
+
 def look_at(box):
+    west, south, east, north = box
+    if south < SOUTH or north > NORTH:
+        print(f"Careful: the layer was taught between {-SOUTH:.0f} degrees south and {NORTH:.0f} north, and tried nowhere else.")
     key = "_".join(f"{v:g}" for v in box)
     SITES[key] = {"bbox": dict(zip(("west", "south", "east", "north"), box)), "biome": "asked for"}
     work = folder("watch")
@@ -144,7 +156,9 @@ if __name__ == "__main__":
                  for one in json.loads(DRAWN.read_text())}
         SITES.update(drawn)
         try_places([n if n in SITES else f"place_{n}" for n in args.places] or drawn)
-    elif len(args.box) == 4:
-        look_at(args.box)
-    else:
+    elif len(args.box) != 4:
         ap.error("four numbers are needed: west south east north")
+    elif why := trouble(*args.box):
+        ap.error(why)
+    else:
+        look_at(args.box)
