@@ -1,8 +1,9 @@
 name: study
 
-# The comparison of docs/backbones.md from nothing, on GitHub's machines: the pictures of the eight sites,
-# the classifiers and the scores. It needs no account and no graphics card and is free for a public
-# repository. It takes about six hours, half of them for the training of the five ResNet50s.
+# The three experiments of docs/backbones.md from nothing, on GitHub's machines: the pictures, the
+# classifiers, the layers that are taught the question, and the scores. It needs no account and no graphics
+# card and is free for a public repository. It takes about six hours, most of them for the training of
+# the five ResNet50s.
 
 on:
   workflow_dispatch:
@@ -130,8 +131,62 @@ jobs:
           path: scores
           retention-days: 7
 
+  taught:
+    name: taught with ${{ matrix.features }}, ${{ matrix.kind }}
+    needs: pictures
+    runs-on: *fast
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: *kinds
+        features: [greenness, colours, resnet50_frozen, dinov2_small, dinov2_base]
+    env:
+      FEATURES: ${{ matrix.features }}
+      KIND: ${{ matrix.kind }}
+    steps:
+      - *checkout
+      - *uv
+      - *install
+      - uses: *download
+        with:
+          pattern: pictures-${{ matrix.kind }}-*
+          merge-multiple: true
+          path: data/deforestation/sites
+      - run: python -u -m deforestation.learn_change "$FEATURES"
+      - name: Collect
+        run: |
+          mkdir -p "scores/$FEATURES/$KIND"
+          find data/deforestation/multi -name "*_result.json" | while read -r file; do
+            cp "$file" "scores/$FEATURES/$KIND/$(basename "$file" _result.json).json"
+          done
+      - uses: *upload
+        with:
+          name: score-taught-${{ matrix.features }}-${{ matrix.kind }}
+          path: scores
+          retention-days: 7
+
+  places:
+    name: place ${{ matrix.place }}
+    runs-on: *fast
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        place: [14, 60, 126, 127, 159, 160, 197, 220, 226, 246, 256, 258, kalimantan]
+    steps:
+      - *checkout
+      - *uv
+      - *install
+      - run: python -u -m deforestation.watch --places "${{ matrix.place }}"
+      - uses: *upload
+        with:
+          name: place-${{ matrix.place }}
+          path: data/deforestation/multi/places/*.jp*g
+          retention-days: 7
+
   table:
-    needs: score
+    needs: [score, taught, places]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
