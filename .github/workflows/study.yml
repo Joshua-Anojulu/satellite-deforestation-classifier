@@ -6,6 +6,8 @@ name: study
 
 on:
   workflow_dispatch:
+  push:
+    branches: [whole-study]
 
 permissions:
   contents: read
