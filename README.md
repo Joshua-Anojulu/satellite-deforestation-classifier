@@ -41,8 +41,9 @@ uv pip install torch torchvision timm numpy scipy rasterio requests pillow matpl
 python -m deforestation.watch 17.29 -14.01 17.54 -13.76      # west south east north
 ```
 
-It writes a picture like the one above and the marked squares as GeoJSON. {time} Or
-without installing anything: fork the repository, open Actions, watch, Run workflow, and type the box.
+It writes a picture like the one above, without the last panel, and the marked squares as GeoJSON. On a
+computer with four cores and no graphics card this box took eleven minutes. Or without installing
+anything: fork the repository, open Actions, watch, Run workflow, and type the box.
 
 What it learned is one layer of 1,537 numbers, 18 KB (`deforestation/layers/dinov2_small.json`). It
 has seen places between 22 degrees south and 1 degree north, and it compares 2016 with 2024. Anything

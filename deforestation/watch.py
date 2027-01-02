@@ -11,6 +11,7 @@ Run:  python -m deforestation.watch --places     # the third test of docs/backbo
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -124,8 +125,8 @@ def look_at(box):
     (work / f"{key}.geojson").write_text(json.dumps(outline(key, flags, place)))
     paint(key, {"marked": cells}).save(work / f"{key}.png")
     area = (STRIDE * METRES / 1000) ** 2
-    print(f"{flags.sum()} of {len(flags)} squares are flagged, {cells.sum() * area:.0f} of {cells.size * area:.0f} square kilometres")
-    print(f"picture and map: {work / key}.png and .geojson")
+    print(f"{flags.sum():,} of {len(flags):,} squares are marked, {cells.sum() * area:,.0f} of {cells.size * area:,.0f} square kilometres")
+    print(f"picture and map: {os.path.relpath(work / key)}.png and .geojson")
 
 
 def rule(key, where, work, place):

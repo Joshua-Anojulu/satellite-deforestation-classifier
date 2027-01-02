@@ -175,7 +175,7 @@ def test_any_box_becomes_a_picture_and_a_map(here, tmp_path, capsys):
     assert shapes and all(x > middle - 0.001 for x, _ in centres)
     assert min(y for _, y in centres) > BOX["south"] - 0.003 and max(y for _, y in centres) < BOX["north"] + 0.003
     said = capsys.readouterr().out
-    assert f"{len(shapes)} of " in said
+    assert f"{len(shapes):,} of " in said and f"{os.path.relpath(tmp_path / 'watch' / key)}.png" in said
     from PIL import Image
     with Image.open(tmp_path / "watch" / f"{key}.png") as image:
         assert image.width == 3 * 900 + 2 * 16
