@@ -216,12 +216,16 @@ def test_the_layer_and_its_rivals_are_held_against_the_record(here, tmp_path, mo
     def record(path, url, year_a, year_b, min_loss_frac):
         assert (url, year_a, year_b, min_loss_frac) == (learn_change.gfc_url("here"), 2016, 2024, 0.25)
         rows, across = np.load(path)["grid_shape"]
-        return np.tile(np.arange(across) >= across // 2, (rows, 1))
+        return np.tile(np.arange(across) >= across // 2 + 1, (rows, 1))
     monkeypatch.setattr(learn_change, "build_reference", record)
+    straight, maps = watch.paint, []
+    monkeypatch.setattr(watch, "paint", lambda key, *flagged, **how: maps.extend(flagged) or straight(key, *flagged, **how))
     got = watch.try_places(["here"])["here"]
     grid_shape = np.load(tmp_path / "places" / "here_2024.npz")["grid_shape"]
     assert got["squares"] == grid_shape.prod()
-    assert got["dinov2_small"]["f1"] > 0.85 and got["ndvi"]["f1"] > 0.85
+    assert got["dinov2_small"]["f1"] > 0.75 and got["ndvi"]["f1"] > 0.75
+    flagged, lost = maps
+    assert lost.sum() < flagged.sum() and lost.any(0).argmax() == grid_shape[1] // 2 + 1
     assert got["colours"]["true_positives"] == 0                                # this one was made to say the opposite
     from PIL import Image
     with Image.open(tmp_path / "places" / "here.jpg") as image:                 # 2016, 2024 / the layer, the record
