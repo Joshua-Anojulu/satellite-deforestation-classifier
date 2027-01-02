@@ -4,18 +4,18 @@ name: watch
 # the picture and the map are at the bottom of the run's page.
 
 on:
-  workflow_dispatch:
-    inputs:
-      box:
-        description: West, south, east and north of the box in degrees, 0.25 wide or so
-        default: "-54.42 -10.37 -54.17 -10.12"
+  push:
+    branches: [try-watch]
 
 permissions:
   contents: read
 
 jobs:
   watch:
-    runs-on: ubuntu-24.04-arm       # all of them have bfloat16, which makes the looking three times as fast
+    strategy:
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,14 +28,22 @@ jobs:
           uv pip install --python .venv/bin/python torch torchvision --index-url https://download.pytorch.org/whl/cpu
           uv pip install --python .venv/bin/python timm numpy rasterio requests scikit-learn scipy matplotlib seaborn pillow
       - env:
-          BOX: ${{ inputs.box }}
+          BOX: "17.29 -14.01 17.54 -13.76"
           SATCLF_DATA_ROOT: data
         run: |
           read -r -a box <<< "${BOX//,/ }"
           .venv/bin/python -m deforestation.watch "${box[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: watch
+          name: watch-${{ matrix.os }}
           path: |
             data/deforestation/multi/watch/*.png
             data/deforestation/multi/watch/*.geojson
+      - run: |
+          ls -la data/deforestation/multi/watch
+          head -c 600 data/deforestation/multi/watch/*.geojson
+          .venv/bin/python -c "
+          import glob
+          from PIL import Image
+          Image.open(glob.glob('data/deforestation/multi/watch/*.png')[0]).convert('RGB').resize((1366, 460)).save('small.jpg', quality=80)"
+          echo "PICTURE watch.jpg"; base64 -w 1000 small.jpg | sed 's/^/JPG>/'
