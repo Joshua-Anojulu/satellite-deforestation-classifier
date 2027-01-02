@@ -32,9 +32,10 @@ It gives the steadiest detector of the three without giving the strongest. The N
 has the highest mean and still breaks on its own, finding 2 of 383 loss cells at Santa Cruz.
 
 **What came back.** In January 2027 the pictures were fetched anew and the network was trained
-three more times. Of the three collapses, one is solid: at Mai-Ndombe it stays near zero on every kind
-of picture. At Tshopo it gets 0.05 while clouds cover the picture of 2024, and 0.29 without them, so
-there it looks like the clouds and not the biome. At Gran Chaco it no longer collapses (0.63). AdaBN
+four more times. At Mai-Ndombe the collapse mostly comes back: 0.00 to 0.19, where marking every square scores
+0.15. At Tshopo it gets 0.05 while clouds cover the picture of 2024, and 0.30 without them, so there
+it looks like the clouds and not the biome. At Gran Chaco it no longer collapses (0.64). And at Riau, which was
+fine in the study, it falls to 0.04 to 0.13 while the clouds are in the picture, and has 0.28 to 0.39 without them. AdaBN
 still helps where the network collapses, but over the eight sites it gains nothing.
 [backbones.md](backbones.md) has the numbers. And one number belongs next to those above: marking every
 square scores 0.19 on average at these sites, more than the classifier's 0.17.

@@ -3,9 +3,10 @@
     python -m tools.backbones_table collect scores/    # after the workflow "study": writes paper/backbones.json
     python -m tools.backbones_table                    # prints the tables from there
 
-paper/backbones.json keeps counts and no scores: how many squares a classifier flagged, how
+paper/backbones.json keeps counts for the forest and no scores: how many squares a classifier flagged, how
 many of those were really lost, and how many were lost in all. Everything else follows by
-arithmetic. tests/test_backbones_table.py does it again and holds the page to it.
+arithmetic. For EuroSAT it keeps the share of the 2,700 test images that came out right.
+tests/test_backbones_table.py does it all again and holds the page to it.
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ LOT = {"place_14": "Maranhão, Brazil", "place_60": "western Amazon, Brazil", "p
 RIVALS = {"dinov2_small": "the kept layer", "colours": "taught colours", "ndvi": "NDVI's rule",
           "ndvi, as in the study": "NDVI's rule, pictures as in the study"}
 README = {"dinov2_small": "**this tool**", "colours": "the same layer on plain colours, without DINOv2", "ndvi": "NDVI, the usual greenness index",
-          "ndvi, as in the study": "NDVI on the pictures that suit it better, at 11 of the places", "every square": "marking every square"}
+          "ndvi, as in the study": "NDVI on the study's kind of pictures, at 11 of the places", "every square": "marking every square"}
 
 
 def squares(site: str) -> int:
@@ -205,6 +206,8 @@ def page(data: dict) -> dict[str, str]:
         "taught, correlation": taught(data, correlation),
         "taught, by site": by_site(data, "study", lessons | {"ndvi": "NDVI's rule, not taught"}),
         "drawn by lot": drawn(data),
+        "with the infrared": by_site(data, "clear", {"dinov2_small, taught the question": "DINOv2 small",
+                                                     "dinov2_small+colours, taught the question": "DINOv2 small and the colours"}),
     }
 
 

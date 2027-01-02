@@ -164,7 +164,7 @@ def test_what_the_readme_says_about_the_first_version():
     means = [tables.overall(KEPT, kind, f"{name}, as it comes") for kind in ("study", "clear") for name in tables.CLASSIFIERS if name != "resnet50"]
     means += [mean(tables.trained(KEPT, kind, "as it comes")) for kind in ("study", "clear")]
     for page in (readme, words("docs/backbones.md")):
-        assert f"lands between {min(means):.2f} and {max(means):.2f}, close to the {floor:.2f} of calling every square lost" in page
+        assert f"no network gets above {max(means):.2f}. Calling every square lost gets {floor:.2f}." in page
 
 
 def test_what_the_pages_say_about_the_twelve_places():
@@ -211,9 +211,23 @@ def test_the_near_misses():
                        f"{100 * sum(row['smaller_losses'][share][1] for row in rows) / sum(row['squares'] for row in rows):.0f}")
     ten, five, one = said.values()
     assert f"{ten[0]} of 100 marked squares lost at least a tenth of their area, against {ten[1]} of 100 squares in general." in words("README.md")
+    marked, right, lost = (sum(row["flagged"]["dinov2_small"][0] for row in rows), sum(row["flagged"]["dinov2_small"][1] for row in rows), sum(row["lost"] for row in rows))
+    every = sum(row["squares"] for row in rows)
+    wrong = f"{100 * (marked - right) / (every - lost):.0f}"
+    assert f"of 100 squares that weren't lost it marks {wrong}, so where little forest was lost, most of its marks are wrong" in words("README.md")
     docs = words("docs/backbones.md")
+    assert f"over the twelve it's {100 * lost / every:.0f} of 100. Of 100 squares that weren't lost the layer marks {wrong}" in docs
+    eleven = [tables.tried(KEPT, place, "dinov2_small") for place in tables.LOT if tables.tried(KEPT, place, "ndvi, as in the study") is not None]
+    assert len(eleven) == 11 and f"mean is over eleven places, at which the layer has {mean(eleven):.2f}" in docs
     assert f"Of 100 marks {ten[0]} have at least 10% of their area lost, {five[0]} at least 5% and {one[0]} at least 1%." in docs
     assert f"Of 100 squares in general it's {ten[1]}, {five[1]} and {one[1]}." in docs
+
+
+def test_the_infrared_is_a_tie():
+    alone, both = (tables.scores(KEPT, "clear", f"{name}, taught the question") for name in ("dinov2_small", "dinov2_small+colours"))
+    wins = sum(both[site] > alone[site] for site in tables.PLACES)
+    assert mean(both.values()) > mean(alone.values()) and wins < 6
+    assert f"the mean goes from {mean(alone.values()):.2f} to {mean(both.values()):.2f}, but it's higher at only {wins} of the 8 sites" in words("docs/backbones.md")
 
 
 def test_the_page_with_all_twelve_places():
@@ -246,32 +260,38 @@ def test_every_link_of_these_pages_leads_somewhere():
 def test_what_came_back_of_the_study():
     plain, adapted = tables.WAYS["cnn"], tables.WAYS["adabn"]
 
-    def at(site, way, kind):
-        return [tables.scores(KEPT, kind, f"{seed}, {way}")[site] for seed in tables.seeds(KEPT)]
-    times = {3: "three", 5: "five"}[len(tables.seeds(KEPT))]
-    study = words("docs/study.md")
-    assert f"the network was trained {times} more times. Of the three collapses, one is solid" in study
-    assert max(score for kind in tables.KINDS for score in at("mai_ndombe_drc", plain, kind)) < 0.11
-    cloudy, clear = (mean(at("tshopo_drc", plain, kind)) for kind in ("study", "clear"))
-    assert f"At Tshopo it gets {cloudy:.2f} while clouds cover the picture of 2024, and {clear:.2f} without them" in study
-    assert max(at("tshopo_drc", plain, "study")) < min(at("tshopo_drc", plain, "clear")) - 0.1
-    assert f"At Gran Chaco it no longer collapses ({mean(at('gran_chaco_paraguay', plain, 'study')):.2f})" in study
-    assert mean(at("tshopo_drc", adapted, "study")) > cloudy + 0.1
-    assert mean(at("mai_ndombe_drc", adapted, "clear")) > mean(at("mai_ndombe_drc", plain, "clear")) + 0.1
-    gains = [f"{mean(tables.trained(KEPT, kind, way)):.2f}" for kind in ("study", "clear") for way in (plain, adapted)]
-    assert float(gains[1]) <= float(gains[0]) + 0.01 and float(gains[3]) <= float(gains[2])
+    def at(site, way, *kinds):
+        return [tables.scores(KEPT, kind, f"{seed}, {way}")[site] for seed in tables.seeds(KEPT) for kind in kinds]
 
     def span(site, way, *kinds):
-        got = [score for kind in kinds for score in at(site, way, kind)]
+        got = at(site, way, *kinds)
         return f"{min(got):.2f} to {max(got):.2f}"
-    docs, every = words("docs/backbones.md"), tuple(tables.KINDS)
-    for sentence in (f"stay near zero on all three kinds of pictures ({span('mai_ndombe_drc', plain, *every)})",
-                     f"as long as the clouds are in the picture ({span('tshopo_drc', plain, 'study')})",
-                     f"Without them it's {span('tshopo_drc', plain, 'clear')}.",
-                     f"At Gran Chaco, 0.00 in the study, it's {span('gran_chaco_paraguay', plain, *every)} on all three",
+    every, all_lost = tuple(tables.KINDS), f"{tables.scores(KEPT, 'study', 'every square')['mai_ndombe_drc']:.2f}"
+    cloudy, clear = (mean(at("tshopo_drc", plain, kind)) for kind in ("study", "clear"))
+    times = {3: "three", 4: "four", 5: "five"}[len(tables.seeds(KEPT))]
+    study, docs = words("docs/study.md"), words("docs/backbones.md")
+    for sentence in (f"the network was trained {times} more times. At Mai-Ndombe the collapse mostly comes back: {span('mai_ndombe_drc', plain, *every)}, where marking every square scores {all_lost}",
+                     f"At Tshopo it gets {cloudy:.2f} while clouds cover the picture of 2024, and {clear:.2f} without them",
+                     f"At Gran Chaco it no longer collapses ({mean(at('gran_chaco_paraguay', plain, 'study')):.2f})",
+                     f"it falls to {span('riau_sumatra', plain, 'study')} while the clouds are in the picture, and has {span('riau_sumatra', plain, 'clear')} without them"):
+        assert sentence in study, sentence
+    gains = [f"{mean(tables.trained(KEPT, kind, way)):.2f}" for kind in ("study", "clear") for way in (plain, adapted)]
+    for sentence in (f"to {span('riau_sumatra', plain, 'study')} at Riau, which had 0.25 in the study, and to {span('tshopo_drc', plain, 'study')} at Tshopo, which had 0.00",
+                     f"Without the clouds it's {span('riau_sumatra', plain, 'clear')} and {span('tshopo_drc', plain, 'clear')}.",
+                     f"get {span('mai_ndombe_drc', plain, *every)} there on the three kinds of pictures, {mean(at('mai_ndombe_drc', plain, *every)):.2f} on average, where calling every square lost gets {all_lost}",
+                     f"Gran Chaco, 0.00 in the study as well, has {span('gran_chaco_paraguay', plain, *every)} on all three kinds",
                      f"(to {span('tshopo_drc', adapted, 'study')}) and Mai-Ndombe without them (to {span('mai_ndombe_drc', adapted, 'clear')})",
-                     f"it gains nothing: {gains[0]} without it and {gains[1]} with it, and {gains[2]} and {gains[3]} once the clouds are out"):
+                     f"it gains nothing: {gains[0]} without it and {gains[1]} with it, and {gains[2]} and {gains[3]} once the clouds are out",
+                     f"NDVI's mean is {tables.overall(KEPT, 'study', 'ndvi'):.2f} here and was 0.34 in the study"):
         assert sentence in docs, sentence
+    # what the words say, whatever the numbers are
+    assert mean(at("mai_ndombe_drc", plain, *every)) < float(all_lost)
+    for site in ("riau_sumatra", "tshopo_drc"):
+        assert max(at(site, plain, "study")) < min(at(site, plain, "clear")), site
+    assert mean(at("tshopo_drc", adapted, "study")) > cloudy + 0.1
+    assert mean(at("mai_ndombe_drc", adapted, "clear")) > mean(at("mai_ndombe_drc", plain, "clear")) + 0.05
+    assert float(gains[1]) <= float(gains[0]) + 0.01 and float(gains[3]) <= float(gains[2])
+    assert min(at("gran_chaco_paraguay", plain, *every)) > 0.5
 
 
 def test_calling_every_square_lost_beats_the_classifier_of_the_study():

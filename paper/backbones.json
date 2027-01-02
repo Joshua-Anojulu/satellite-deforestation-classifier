@@ -14,6 +14,10 @@
    "test_accuracy": 0.9841,
    "test_images": 2700
   },
+  "resnet50-43": {
+   "test_accuracy": 0.9844,
+   "test_images": 2700
+  },
   "resnet50-44": {
    "test_accuracy": 0.9841,
    "test_images": 2700
@@ -477,6 +481,74 @@
     "rondonia": [
      102,
      61
+    ]
+   },
+   "resnet50-43, as it comes": {
+    "sao_felix_xingu": [
+     356,
+     161
+    ],
+    "tshopo_drc": [
+     146,
+     55
+    ],
+    "riau_sumatra": [
+     100,
+     69
+    ],
+    "mato_grosso": [
+     200,
+     106
+    ],
+    "santa_cruz_bolivia": [
+     1329,
+     133
+    ],
+    "mai_ndombe_drc": [
+     203,
+     75
+    ],
+    "gran_chaco_paraguay": [
+     220,
+     152
+    ],
+    "rondonia": [
+     145,
+     84
+    ]
+   },
+   "resnet50-43, with AdaBN": {
+    "sao_felix_xingu": [
+     233,
+     143
+    ],
+    "tshopo_drc": [
+     561,
+     279
+    ],
+    "riau_sumatra": [
+     321,
+     170
+    ],
+    "mato_grosso": [
+     238,
+     75
+    ],
+    "santa_cruz_bolivia": [
+     461,
+     50
+    ],
+    "mai_ndombe_drc": [
+     809,
+     42
+    ],
+    "gran_chaco_paraguay": [
+     194,
+     107
+    ],
+    "rondonia": [
+     135,
+     68
     ]
    },
    "colours, taught the question": {
@@ -1093,6 +1165,74 @@
      93
     ]
    },
+   "resnet50-43, as it comes": {
+    "rondonia": [
+     178,
+     100
+    ],
+    "santa_cruz_bolivia": [
+     1475,
+     165
+    ],
+    "mato_grosso": [
+     246,
+     116
+    ],
+    "sao_felix_xingu": [
+     313,
+     152
+    ],
+    "gran_chaco_paraguay": [
+     207,
+     137
+    ],
+    "mai_ndombe_drc": [
+     124,
+     53
+    ],
+    "tshopo_drc": [
+     1033,
+     600
+    ],
+    "riau_sumatra": [
+     581,
+     317
+    ]
+   },
+   "resnet50-43, with AdaBN": {
+    "rondonia": [
+     103,
+     59
+    ],
+    "santa_cruz_bolivia": [
+     477,
+     70
+    ],
+    "mato_grosso": [
+     217,
+     76
+    ],
+    "sao_felix_xingu": [
+     227,
+     131
+    ],
+    "gran_chaco_paraguay": [
+     203,
+     123
+    ],
+    "mai_ndombe_drc": [
+     587,
+     109
+    ],
+    "tshopo_drc": [
+     650,
+     390
+    ],
+    "riau_sumatra": [
+     447,
+     296
+    ]
+   },
    "colours, taught the question": {
     "gran_chaco_paraguay": [
      162,
@@ -1193,6 +1333,40 @@
     "tshopo_drc": [
      2938,
      1576
+    ]
+   },
+   "dinov2_small+colours, taught the question": {
+    "gran_chaco_paraguay": [
+     205,
+     175
+    ],
+    "mai_ndombe_drc": [
+     1149,
+     356
+    ],
+    "mato_grosso": [
+     262,
+     164
+    ],
+    "riau_sumatra": [
+     1556,
+     574
+    ],
+    "rondonia": [
+     522,
+     261
+    ],
+    "santa_cruz_bolivia": [
+     396,
+     145
+    ],
+    "sao_felix_xingu": [
+     929,
+     440
+    ],
+    "tshopo_drc": [
+     2983,
+     1577
     ]
    },
    "greenness, taught the question": {
@@ -1705,6 +1879,74 @@
     "tshopo_drc": [
      707,
      464
+    ]
+   },
+   "resnet50-43, as it comes": {
+    "riau_sumatra": [
+     525,
+     311
+    ],
+    "gran_chaco_paraguay": [
+     167,
+     130
+    ],
+    "mato_grosso": [
+     299,
+     136
+    ],
+    "rondonia": [
+     185,
+     88
+    ],
+    "santa_cruz_bolivia": [
+     7,
+     2
+    ],
+    "mai_ndombe_drc": [
+     0,
+     0
+    ],
+    "sao_felix_xingu": [
+     62,
+     43
+    ],
+    "tshopo_drc": [
+     144,
+     110
+    ]
+   },
+   "resnet50-43, with AdaBN": {
+    "riau_sumatra": [
+     447,
+     271
+    ],
+    "gran_chaco_paraguay": [
+     175,
+     105
+    ],
+    "mato_grosso": [
+     190,
+     51
+    ],
+    "rondonia": [
+     114,
+     75
+    ],
+    "santa_cruz_bolivia": [
+     449,
+     49
+    ],
+    "mai_ndombe_drc": [
+     548,
+     71
+    ],
+    "sao_felix_xingu": [
+     196,
+     112
+    ],
+    "tshopo_drc": [
+     731,
+     440
     ]
    },
    "colours, taught the question": {
