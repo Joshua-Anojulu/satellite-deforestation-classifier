@@ -34,7 +34,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - &install
         name: Install, with torch for a machine without a graphics card
-        run: |
+        run: &installing |
           uv venv --python 3.13 .venv
           uv pip install --python .venv/bin/python torch torchvision --index-url https://download.pytorch.org/whl/cpu
           uv pip install --python .venv/bin/python timm numpy rasterio requests scikit-learn scipy matplotlib seaborn pillow
@@ -70,28 +70,44 @@ jobs:
           if-no-files-found: error
 
   trained:
-    name: ResNet50, seed ${{ matrix.seed }}
+    name: ResNet50, seed ${{ matrix.seed }}, draw ${{ matrix.draw }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
       fail-fast: false
       matrix:
         seed: [42, 43, 44, 45, 46]
+        draw: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - name: Is this processor fast enough?
-        # A job may run for six hours. On the faster half of GitHub's machines a training takes three and a half
-        # to four, on the others it doesn't make it. So it stops here at once, and "Re-run failed jobs" draws again.
+      # A job may run for six hours. On the faster half of GitHub's machines a training takes three and a half to
+      # four, on the others it doesn't make it. Nobody can ask for a fast one. So every seed draws eight machines,
+      # the slow ones stop at once, and the first fast one trains.
+      - *checkout
+      - id: machine
         run: |
           lscpu | grep "Model name"
-          grep -qE "amx_bf16|avx512_vp2intersect" /proc/cpuinfo
-      - *checkout
-      - *uv
-      - *install
-      - run: python download_data.py
-      - run: python -m src.train --seed "${{ matrix.seed }}"
-      - run: python -m src.evaluate
-      - run: cp data/satclf-outputs/test_metrics.json data/satclf-outputs/eurosat.json
-      - uses: *upload
+          if grep -qE "amx_bf16|avx512_vp2intersect" /proc/cpuinfo; then echo "fast=yes" >> "$GITHUB_OUTPUT"; else echo "Too slow. Another draw does it."; fi
+      - id: first
+        name: Take the seed, if nobody has
+        if: steps.machine.outputs.fast
+        continue-on-error: true           # a run can hold this name only once, so the second fast machine fails here
+        uses: *upload
+        with:
+          name: seed-${{ matrix.seed }}-is-taken
+          path: config.py
+          retention-days: 1
+      - if: steps.first.outcome == 'success'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - if: steps.first.outcome == 'success'
+        run: *installing
+      - if: steps.first.outcome == 'success'
+        run: |
+          python download_data.py
+          python -m src.train --seed "${{ matrix.seed }}"
+          python -m src.evaluate
+          cp data/satclf-outputs/test_metrics.json data/satclf-outputs/eurosat.json
+      - if: steps.first.outcome == 'success'
+        uses: *upload
         with:
           name: model-resnet50-${{ matrix.seed }}
           path: data/satclf-outputs
