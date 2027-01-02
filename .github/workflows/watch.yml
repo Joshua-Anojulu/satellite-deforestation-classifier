@@ -1,0 +1,41 @@
+name: watch
+
+# Where was forest lost in this box between 2016 and 2024? Started by hand. About ten minutes later
+# the picture and the map are at the bottom of the run's page.
+
+on:
+  workflow_dispatch:
+    inputs:
+      box:
+        description: West, south, east and north of the box in degrees, 0.25 wide or so
+        default: "-54.42 -10.37 -54.17 -10.12"
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04-arm       # all of them have bfloat16, which makes the looking three times as fast
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install, with torch for a machine without a graphics card
+        run: |
+          uv venv --python 3.13 .venv
+          uv pip install --python .venv/bin/python torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --python .venv/bin/python timm numpy rasterio requests scikit-learn scipy matplotlib seaborn pillow
+      - env:
+          BOX: ${{ inputs.box }}
+          SATCLF_DATA_ROOT: data
+        run: |
+          read -r -a box <<< "${BOX//,/ }"
+          .venv/bin/python -m deforestation.watch "${box[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watch
+          path: |
+            data/deforestation/multi/watch/*.png
+            data/deforestation/multi/watch/*.geojson
