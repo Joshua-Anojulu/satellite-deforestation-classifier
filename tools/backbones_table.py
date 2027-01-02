@@ -23,7 +23,7 @@ from deforestation.sites import SITES  # noqa: E402
 
 DATA = Path(__file__).resolve().parents[1] / "paper" / "backbones.json"
 PLACES = [key for key in SITES if not SITES[key].get("exclude")]
-WAYS = {"cnn": "as it comes", "adabn": "with AdaBN"}
+WAYS = {"cnn": "as it comes", "adabn": "with AdaBN", "taught": "taught the question"}
 
 
 def squares(site: str) -> int:
@@ -46,7 +46,7 @@ def correlation(flagged: int, right: int, lost: int, all_: int) -> float:
 
 
 def collect(folder: Path) -> dict:
-    """scores/<model>/<kind>/<site>.json, as run_all_sites.py writes them, and scores/<model>/eurosat.json."""
+    """scores/<model>/<kind>/<site>.json, as run_all_sites.py and learn_change.py write them, and scores/<model>/eurosat.json."""
     out = {"lost": {}, "eurosat": {}, "flagged": {}}
     share = f"{HEADLINE:.2f}"
     for path in sorted(folder.glob("*/eurosat.json")):
@@ -55,9 +55,10 @@ def collect(folder: Path) -> dict:
     for path in sorted(folder.glob("*/*/*.json")):
         model, kind, site = path.parts[-3], path.parts[-2], path.stem
         row = json.loads(path.read_text())
-        out["lost"][site] = row["cnn"][share]["gfw_reference_cells"]
-        for way in ("cnn", "adabn", "ndvi"):
+        for way in (way for way in (*WAYS, "ndvi") if way in row):
             name = "ndvi" if way == "ndvi" else f"{model}, {WAYS[way]}"
+            lost = row[way][share]["gfw_reference_cells"]
+            assert out["lost"].setdefault(site, lost) == lost, f"{name} at {site} was held against another record"
             counts = [row[way][share]["model_detected_cells"], row[way][share]["true_positives"]]
             kept = out["flagged"].setdefault(kind, {}).setdefault(name, {})
             assert kept.setdefault(site, counts) == counts, f"{name} at {site} came out in two ways"

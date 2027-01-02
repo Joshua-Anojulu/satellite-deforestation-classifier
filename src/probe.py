@@ -39,10 +39,10 @@ def look(model, dataset, device):
     return torch.cat(features), torch.cat(labels)
 
 
-def fit(features, labels, decay, rounds=1000):
+def fit(features, labels, decay, rounds=1000, kinds=config.NUM_CLASSES):
     """The best linear layer for this weight decay. The problem has one answer, so it starts from zero."""
-    weight = torch.zeros(config.NUM_CLASSES, features.shape[1], requires_grad=True)
-    bias = torch.zeros(config.NUM_CLASSES, requires_grad=True)
+    weight = torch.zeros(kinds, features.shape[1], requires_grad=True)
+    bias = torch.zeros(kinds, requires_grad=True)
     search = torch.optim.LBFGS([weight, bias], max_iter=rounds, history_size=20, line_search_fn="strong_wolfe",
                                tolerance_grad=1e-6, tolerance_change=1e-9)
 

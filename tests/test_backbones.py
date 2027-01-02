@@ -76,6 +76,13 @@ def test_only_a_network_that_nothing_changes_remembers_what_it_saw(pictures, mon
         torch.testing.assert_close(other, first[:2], rtol=1e-3, atol=1e-3)
 
 
+def test_two_networks_do_not_mix_up_what_they_remember(pictures):
+    torch.manual_seed(0)
+    small, base = (backbones.Frozen(name, pretrained=False).eval() for name in ("dinov2_small", "dinov2_base"))
+    with torch.no_grad():
+        assert [model.features(pictures).shape[1] for model in (small, base)] == [768, 1536]
+
+
 def test_the_resnet_gives_what_its_own_last_layer_would_get(pictures):
     torch.manual_seed(0)
     model = backbones.Frozen("resnet50_frozen", pretrained=False).eval()

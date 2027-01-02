@@ -67,6 +67,19 @@ def test_the_results_of_a_run_become_counts(tmp_path):
     assert got["flagged"]["clear"]["ndvi"] == {"rondonia": [31, 1]}
 
 
+def test_a_layer_that_was_taught_has_one_result_and_the_same_record(tmp_path):
+    written(tmp_path, "dinov2_small", "study", "rondonia", cnn=(10, 5), adabn=(20, 8), ndvi=(30, 9))
+    written(tmp_path, "colours", "study", "rondonia", taught=(50, 30))
+    got = tables.collect(tmp_path)
+    assert got["lost"] == {"rondonia": 40}
+    assert got["flagged"]["study"]["colours, taught the question"] == {"rondonia": [50, 30]}
+    other = json.loads((tmp_path / "colours" / "study" / "rondonia.json").read_text())
+    other["taught"]["0.25"]["gfw_reference_cells"] = 41
+    (tmp_path / "colours" / "study" / "rondonia.json").write_text(json.dumps(other))
+    with pytest.raises(AssertionError, match="another record"):
+        tables.collect(tmp_path)
+
+
 def test_ndvi_has_to_be_the_same_whoever_else_was_scored(tmp_path):
     """NDVI uses no classifier. Two results for one set of pictures would mean that the pictures weren't the same."""
     written(tmp_path, "dinov2_small", "study", "rondonia", cnn=(10, 5), adabn=(20, 8), ndvi=(30, 9))
