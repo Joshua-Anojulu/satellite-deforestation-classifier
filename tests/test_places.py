@@ -212,14 +212,16 @@ def test_two_boxes_that_nearly_agree_are_two_boxes(here, tmp_path):
     assert len(list((tmp_path / "watch").glob("*.png"))) == 2 and len(here) == 4
 
 
-def test_what_a_picture_does_not_show_is_not_judged(here, tmp_path, monkeypatch, capsys):
-    """The eastern half is bare in 2024. Here its northern part is missing in 2016, and clouds were left in 2024."""
+@pytest.mark.parametrize("year", ["2016", "2024"])
+def test_what_a_picture_does_not_show_is_not_judged(year, here, tmp_path, monkeypatch, capsys):
+    """The eastern half is bare in 2024. Here the north is missing in one of the two pictures. Where it's missing in 2024,
+    this layer would take all of it for lost. And clouds were left in 2024."""
     straight = watch.download
 
     def holey(key, period, tag, where, kind):
         straight(key, period, tag, where, kind)
         with rasterio.open(where / f"{key}_{tag}.tif", "r+") as out:
-            if tag == "2016":
+            if tag == year:
                 for band in (1, 2, 3, 4):
                     out.write(np.zeros((200, out.width), "float32"), band, window=((0, 200), (0, out.width)))
         if tag == "2024":
@@ -234,6 +236,14 @@ def test_what_a_picture_does_not_show_is_not_judged(here, tmp_path, monkeypatch,
     hidden = sum((min(r * 32 + 64, 200) - r * 32) / 64 > 0.1 for r in range(rows) if r * 32 < 200)
     assert f"{hidden * across:,} squares could not be judged" in said
     assert "over 12% of the box no day of 2024 was clear" in said and "no day of 2016" not in said
+
+
+def test_a_picture_of_another_kind_is_not_looked_at(here, tmp_path):
+    (tmp_path / "sites").mkdir()
+    (tmp_path / "sites" / "here_2016.json").write_text('{"kind": "study"}')
+    with pytest.raises(FileExistsError, match="of the kind 'study', not 'clear'"):
+        watch.fetch("here")
+    assert not here
 
 
 def test_it_says_so_when_there_is_no_picture(here, monkeypatch):

@@ -186,6 +186,7 @@ def test_what_the_pages_say_about_the_twelve_places():
 
 def test_the_table_at_the_top_of_the_readme():
     """At all twelve places together, in another way than tools/backbones_table.py does it."""
+    assert tables.readme(KEPT) in (ROOT / "README.md").read_text(encoding="utf-8")
     rows = [line.replace("**", "").split(" | ") for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("| ")][2:7]
     assert [row[0].removeprefix("| ") for row in rows] == [label.replace("**", "") for label in tables.README.values()]
     for name, (_, finds, right, f1) in zip(tables.README, rows):

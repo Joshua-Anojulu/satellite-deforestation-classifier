@@ -1,5 +1,6 @@
 """The composites that are worked out here instead of asked for, with an archive made up for the purpose."""
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -158,8 +159,8 @@ def test_a_busy_archive_is_asked_again_and_a_refusal_is_not(monkeypatch):
             raise now
         return now
     lost = archive.requests.ConnectionError("gone")
-    later[:] = [Answer(None, 503), lost, Answer(None, 429), Answer({"fine": True})]
-    assert archive.patiently(ask, "x") == {"fine": True} and waited == [3, 10, 30]
+    later[:] = [Answer(None, 503), lost, archive.requests.Timeout("slow"), Answer(None, 429), Answer({"fine": True})]
+    assert archive.patiently(ask, "x") == {"fine": True} and waited == [3, 10, 30, 60]
     later[:] = [Answer(None, 404), Answer({"fine": True})]
     with pytest.raises(archive.requests.HTTPError, match="404"):
         archive.patiently(ask, "x")
@@ -169,6 +170,17 @@ def test_a_busy_archive_is_asked_again_and_a_refusal_is_not(monkeypatch):
         with pytest.raises(error):
             archive.patiently(ask, "x")
         assert not later
+
+
+def test_what_still_waits_is_dropped_when_something_goes_wrong():
+    done = []
+    with pytest.raises(KeyError):
+        with archive.workers(1) as pool:
+            pool.submit(time.sleep, 0.3)                             # keeps the one thread busy
+            for job in range(5):
+                pool.submit(done.append, job)
+            raise KeyError
+    assert not done
 
 
 def test_the_search_turns_every_page(monkeypatch):
@@ -310,7 +322,7 @@ def test_level_1c_is_rendered_by_the_command_that_eurosat_was_made_with(tmp_path
 
 def test_it_says_so_when_every_scene_is_too_cloudy(tmp_path, monkeypatch):
     monkeypatch.setattr(archive, "search", lambda box, period: [scene(cloud=70)])
-    with pytest.raises(RuntimeError, match="no scene with at most 25% cloud"):
+    with pytest.raises(archive.NoScene, match="no scene with at most 25% cloud"):
         archive.download("rondonia", ("2016-06-01", "2016-09-30"), "2016", tmp_path)
 
 
