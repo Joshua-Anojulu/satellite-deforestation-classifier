@@ -285,7 +285,7 @@ question and are not part of the results above:
 - `forecast/` is the OpenStreetMap and Hansen ingestion layer for the study that followed,
   planned in `docs/notes/FORECAST-PLAN.md` and unfinished, with `scripts/` holding its two
   PowerShell helpers. Parts of it are built on Windows file APIs. On Linux 8 of its 37
-  modules don't import, and 164 of this repository's 648 tests can't run. GitHub only runs
+  modules don't import, and 164 of this repository's 754 tests can't run. GitHub only runs
   Linux, so those are not shown to pass anywhere here.
 
 `docs/notes/` holds the plans and the adversarial review logs for both, with an index.
