@@ -14,17 +14,17 @@ change_detection.py    Compare year A vs B -> forest-loss map + event list
 validate_gfw.py        Compare detected loss vs Global Forest Watch raster
 ```
 
-## Any box, and the layer that was taught the question
+## A box of your own, and the layer that was taught the question
 
 ```
-watch.py               Mark where forest was lost in any box. Pictures, layer, GeoJSON, all in one
+watch.py               Mark where forest was lost in a box of 0.1 to 0.3 degrees a side: pictures, layer, GeoJSON
 download_open.py       The pictures from open archives, without an account, in three kinds
 learn_change.py        Teach one linear layer on a frozen network, score it at sites it has not seen, keep it
 layers/                What the kept layers learned
 places.py              Draw places by lot, to try a kept layer where nobody chose the place
 ```
 
-`docs/backbones.md` has the three experiments behind them.
+`docs/backbones.md` has the four experiments behind them.
 
 ## Known weakness: the older downloaders don't validate integrity
 

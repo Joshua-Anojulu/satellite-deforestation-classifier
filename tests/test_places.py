@@ -163,7 +163,7 @@ def here(tmp_path, monkeypatch):
                 out[:, w // 2:] = [2000, 1500, 1200, 1000][band]
             return out
         scene(where / f"{key}_{tag}.tif", SITES[key]["bbox"], bands)
-        (where / f"{key}_{tag}.json").write_text("{}")
+        (where / f"{key}_{tag}.json").write_text(json.dumps({"kind": kind, "never_clear": 0.0}))
     monkeypatch.setattr(watch, "download", download)
     return fetched
 
@@ -192,7 +192,8 @@ def test_any_box_becomes_a_picture_and_a_map(here, tmp_path, capsys):
 
 @pytest.mark.parametrize("box, why", [
     ((-63.1, -10.0, -62.85, -9.78), ""), ((-62.85, -10.0, -63.1, -9.78), "order"), ((-63.1, -9.78, -62.85, -10.0), "order"),
-    ((-10.0, -63.1, -9.78, -62.85), ""), ((-63.1, -10.0, -62.5, -9.78), "0.5 degrees"), ((-63.1, -10.0, -62.85, -9.995), "0.01")])
+    ((-10.0, -63.1, -9.78, -62.85), ""), ((-63.1, -10.0, -62.75, -9.78), "between 0.1 and 0.3 degrees"),
+    ((-63.1, -10.0, -62.85, -9.95), "between 0.1 and 0.3 degrees"), ((-60.3, -9.9, -60.2, -9.8), ""), ((-60.3, -9.9, -60.0, -9.6), "")])
 def test_a_box_that_can_t_be_looked_at(box, why):
     assert why in watch.trouble(*box) and bool(why) == bool(watch.trouble(*box))
 
@@ -202,7 +203,70 @@ def test_it_says_when_a_box_lies_where_the_layer_has_never_been(here, capsys):
     assert "Careful" not in capsys.readouterr().out
     north = {"west": 10.01, "south": 46.01, "east": 10.06, "north": 46.05}
     watch.look_at([north[side] for side in ("west", "south", "east", "north")])
-    assert "between 22 degrees south and 1 north, and tried nowhere else" in capsys.readouterr().out
+    assert "taught and tried between 22.3 degrees south and 0.55 north" in capsys.readouterr().out
+
+
+def test_two_boxes_that_nearly_agree_are_two_boxes(here, tmp_path):
+    for shift in (0, 0.00001):
+        watch.look_at([BOX["west"] + shift, BOX["south"], BOX["east"] + shift, BOX["north"]])
+    assert len(list((tmp_path / "watch").glob("*.png"))) == 2 and len(here) == 4
+
+
+def test_what_a_picture_does_not_show_is_not_judged(here, tmp_path, monkeypatch, capsys):
+    """The eastern half is bare in 2024. Here its northern part is missing in 2016, and clouds were left in 2024."""
+    straight = watch.download
+
+    def holey(key, period, tag, where, kind):
+        straight(key, period, tag, where, kind)
+        with rasterio.open(where / f"{key}_{tag}.tif", "r+") as out:
+            if tag == "2016":
+                for band in (1, 2, 3, 4):
+                    out.write(np.zeros((200, out.width), "float32"), band, window=((0, 200), (0, out.width)))
+        if tag == "2024":
+            (where / f"{key}_{tag}.json").write_text(json.dumps({"kind": kind, "never_clear": 0.123}))
+    monkeypatch.setattr(watch, "download", holey)
+    watch.look_at([BOX[side] for side in ("west", "south", "east", "north")])
+    said = capsys.readouterr().out
+    shapes = json.loads(next((tmp_path / "watch").glob("*.geojson")).read_text())["features"]
+    north = max(y for shape in shapes for _, y in shape["geometry"]["coordinates"][0])
+    assert shapes and north < BOX["north"] - 0.009                               # 200 pixels are two kilometres, or 0.018 degrees
+    rows, across = np.load(next((tmp_path / "watch").glob("*_2016.npz")))["grid_shape"]
+    hidden = sum((min(r * 32 + 64, 200) - r * 32) / 64 > 0.1 for r in range(rows) if r * 32 < 200)
+    assert f"{hidden * across:,} squares could not be judged" in said
+    assert "over 12% of the box no day of 2024 was clear" in said and "no day of 2016" not in said
+
+
+def test_it_says_so_when_there_is_no_picture(here, monkeypatch):
+    def nothing(*a):
+        raise watch.NoScene("sea 2016: no scene with at most 100% cloud")
+    monkeypatch.setattr(watch, "download", nothing)
+    with pytest.raises(SystemExit, match="There is no picture of this box .*is the order west south east north"):
+        watch.look_at([BOX[side] for side in ("west", "south", "east", "north")])
+
+
+def test_the_path_is_told_even_if_windows_has_it_on_another_drive(monkeypatch):
+    assert watch.near(Path.cwd() / "a" / "b") == os.path.join("a", "b")
+
+    def other_drive(path):
+        raise ValueError("path is on mount 'D:', start on mount 'C:'")
+    monkeypatch.setattr(watch.os.path, "relpath", other_drive)
+    assert watch.near(Path("/a/b")) == Path("/a/b")
+
+
+def test_the_third_test_takes_the_first_twelve_places():
+    """The lot has twenty, and the ones after the twelfth were only there to step in."""
+    import runpy
+    tried = []
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "argv", ["watch.py", "--places"])
+        patch.setattr(watch.learn_change, "read", lambda name: pytest.fail("no layer is needed here"))
+        from deforestation import download_open
+        patch.setattr(download_open, "download", lambda key, *a: tried.append(key) or (_ for _ in ()).throw(download_open.NoScene(key)))
+        patch.setattr(download_open, "there", lambda *a: False)
+        patch.delitem(sys.modules, "deforestation.watch")
+        runpy.run_module("deforestation.watch", run_name="__main__")
+    numbers = [one["number"] for one in json.loads(places.DRAWN.read_text())]
+    assert tried == [f"place_{number}" for number in numbers[:12]] and len(numbers) == 20
 
 
 def test_every_map_gets_its_own_panel_in_the_order_given(here):
@@ -289,7 +353,7 @@ def test_a_place_with_a_hole_in_its_picture_gets_no_try(here, tmp_path, monkeypa
     assert '{"no_picture": 0.0' in capsys.readouterr().out
 
     def nothing(*a):
-        raise RuntimeError("here 2016: no scene with at most 100% cloud")
+        raise watch.NoScene("here 2016: no scene with at most 100% cloud")
     for file in (tmp_path / "sites").iterdir():
         file.unlink()
     monkeypatch.setattr(watch, "download", nothing)

@@ -19,10 +19,10 @@ def set_seed(seed: int) -> None:
 
 
 def get_device() -> torch.device:
-    """Return CUDA if available, otherwise CPU (with a clear warning)."""
+    """CUDA if there is a card for it, otherwise the processor."""
     if torch.cuda.is_available():
         return torch.device("cuda")
-    print("[WARNING] CUDA not available - falling back to CPU. Training will be slow.")
+    print("No CUDA card, so the processor does it. Looking takes minutes, and training takes hours.")
     return torch.device("cpu")
 
 

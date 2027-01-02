@@ -7,11 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       box:
-        description: West, south, east and north of the box in degrees, 0.25 wide or so
+        description: West, south, east and north of the box in degrees. Each side between 0.1 and 0.3
         default: "-54.42 -10.37 -54.17 -10.12"
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash                 # named like this it also stops when a command in front of a | fails
 
 jobs:
   watch:
@@ -38,3 +42,4 @@ jobs:
           path: |
             data/deforestation/multi/watch/*.png
             data/deforestation/multi/watch/*.geojson
+          if-no-files-found: error
