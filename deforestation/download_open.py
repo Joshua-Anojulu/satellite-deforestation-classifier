@@ -1,5 +1,5 @@
 """
-The pictures of the eight sites without an account, in three kinds.
+The pictures of the sites without an account, in three kinds.
 
 download_sites.py asks the Copernicus Data Space for finished composites, which needs a free
 account and a browser. This takes the scenes from archives that are open to anybody and puts
@@ -11,8 +11,8 @@ the composites together here. The boxes and the two dry seasons are those of the
 
   clear      Every scene of the season, however cloudy. ESA's own map of each scene says which of
              its pixels are clouds, shadows or broken. Those are left out, except where no day was
-             clear. The map misses haze and the rims of clouds, and both only ever make a pixel
-             brighter. So a pixel is the value that a quarter of the days that are left lie below.
+             clear. The map misses haze and the rims of clouds, and both make a dark forest
+             brighter. So a pixel is the 25th percentile of the days that are left.
 
   eurosat    The same scenes and the same clouds left out, but the light as it arrived at the
              satellite (Level-1C) and not worked out for the ground (Level-2A). EuroSAT was cut from
@@ -23,7 +23,8 @@ The scenes and the maps come from Microsoft's Planetary Computer, the Level-1C t
 Google's public bucket. The Planetary Computer has the scenes of 2016 as an early version of
 ESA's software processed them (02.12), and that software also decides how cloudy a scene is. So
 "study" comes close to the composites of the study and is not equal to them. Next to every
-composite, a .json lists the scenes that went into it.
+composite, a .json lists the scenes that went into it. All kinds go into the same folder under the
+same names, so it holds one kind at a time, and nothing that is there is ever written over.
 
 Run:  python -m deforestation.download_open                          # all sites, as in the study
       python -m deforestation.download_open rondonia --kind clear    # one site, without the clouds
@@ -33,7 +34,9 @@ import json
 import math
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -59,6 +62,37 @@ SHIFTED_SINCE, SHIFT = (4, 0), 1000
 # medium and high probability, thin cirrus, and snow, which at these sites is a cloud. 0 means that nothing is there.
 HIDDEN = (1, 3, 8, 9, 10, 11)
 CURL = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "GDAL_HTTP_MAX_RETRY": "6", "GDAL_HTTP_RETRY_DELAY": "3"}
+BUSY, WAITS = (429, 500, 502, 503, 504), (3, 10, 30, 60)
+SOUTH_POLE = 10_000_000                  # the zones of the southern half count their metres north from here
+
+
+class NoScene(RuntimeError):
+    """The archive has no picture of the box in that year."""
+
+
+@contextmanager
+def workers(count):
+    """Threads that drop what is still waiting when something goes wrong, or when somebody presses Ctrl-C."""
+    with ThreadPoolExecutor(count) as pool:
+        try:
+            yield pool
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+
+
+def patiently(ask, url, **what):
+    """The answer of an archive as JSON. If it is busy or gone for a moment, it is asked again."""
+    for wait in (*WAITS, None):
+        try:
+            answer = ask(url, **what)
+            if wait is None or answer.status_code not in BUSY:
+                answer.raise_for_status()
+                return answer.json()
+        except (requests.ConnectionError, requests.Timeout):
+            if wait is None:
+                raise
+        time.sleep(wait)
 
 
 def grid(bbox):
@@ -85,9 +119,7 @@ def twin(scene):
     place = f"tiles/{tile[:-3]}/{tile[-3]}/{tile[-2:]}/{scene['id'][:3]}_MSIL1C_{when}"
 
     def ask(**what):
-        answer = requests.get(LISTING, params=what, timeout=60)
-        answer.raise_for_status()
-        return answer.json()
+        return patiently(requests.get, LISTING, params=what, timeout=60)
     folders = ask(prefix=place, delimiter="/").get("prefixes", [])
     if not folders:
         raise RuntimeError(f"no Level-1C twin of {scene['id']}")
@@ -99,14 +131,15 @@ def twin(scene):
     return bands, f"{version[:2]}.{version[2:]}"
 
 
-def choose(found, epsg, max_cloud):
-    """The scenes to use, grouped by day: clear enough, in the zone of the box, and each
-    photograph once, in its newest version, where the archive holds it more than once."""
-    newest = {}
+def choose(found, epsg, max_cloud, across=False):
+    """The scenes to use, grouped by day: clear enough, in the zone of the box, and each photograph once, in its
+    newest version, where the archive holds it more than once. `across`: the box reaches over the equator, where the
+    other half of the same zone begins, so that half counts as well."""
+    zones, newest = {epsg} | ({epsg + 100, epsg - 100} if across else set()), {}
     for scene in found:
         about = scene["properties"]
         zone = about.get("proj:epsg") or int(about["proj:code"].split(":")[1])
-        if about["eo:cloud_cover"] > max_cloud or zone != epsg:
+        if about["eo:cloud_cover"] > max_cloud or zone not in zones:
             continue
         photograph = about["datetime"], about["s2:mgrs_tile"]
         if photograph not in newest or about["s2:processing_baseline"] > newest[photograph]["properties"]["s2:processing_baseline"]:
@@ -125,9 +158,7 @@ def search(bbox, period):
             "datetime": f"{period[0]}T00:00:00Z/{period[1]}T23:59:59Z"}
     found = []
     while url:
-        answer = requests.post(url, json=body, timeout=120)
-        answer.raise_for_status()
-        page = answer.json()
+        page = patiently(requests.post, url, json=body, timeout=120)
         found += page["features"]
         onward = [link for link in page.get("links", []) if link["rel"] == "next"]
         url, body = (onward[0]["href"], onward[0]["body"]) if onward else (None, None)
@@ -138,9 +169,11 @@ def read(href, epsg, left, top, width, height, metres=METRES):
     """One band of one scene on the grid, 0 where the scene has nothing."""
     out = np.zeros((height, width), dtype=np.uint16)
     with rasterio.Env(**CURL), rasterio.open(href) as scene:
-        if scene.crs.to_epsg() != epsg or scene.res != (metres, metres):
+        its = scene.crs.to_epsg()
+        if its % 100 != epsg % 100 or scene.res != (metres, metres):
             raise ValueError(f"{href.split('?')[0]} is not on the {metres} m lattice of EPSG:{epsg}")
-        across, down = (left - scene.transform.c) / metres, (scene.transform.f - top) / metres
+        its_top = scene.transform.f + (epsg // 100 - its // 100) * SOUTH_POLE
+        across, down = (left - scene.transform.c) / metres, (its_top - top) / metres
         if across != int(across) or down != int(down):
             raise ValueError(f"{href.split('?')[0]} lies between the pixels of the grid")
         x0, y0 = max(0, int(across)), max(0, int(down))
@@ -189,19 +222,31 @@ def point(days, share=0.5, clear=None):
     return out
 
 
+def there(key, tag, folder, kind):
+    """Whether the composite is there already, whole and of this kind. It stops rather than take one for another."""
+    record, picture = folder / f"{key}_{tag}.json", folder / f"{key}_{tag}.tif"
+    if not record.exists():                                # it is written last
+        if picture.exists():
+            raise FileExistsError(f"{picture} has no .json next to it, so it isn't from here. Move it away first.")
+        return False
+    its = json.loads(record.read_text())["kind"]
+    if its != kind:
+        raise FileExistsError(f"{picture} is of the kind {its!r}, not {kind!r}. Move it away first, or set SATCLF_DATA_ROOT to another folder.")
+    return True
+
+
 def download(key, period, tag, folder, kind="study"):
     clear = kind != "study"
     bbox, limit = SITES[key]["bbox"], 100 if clear else SITES[key].get("max_cloud", MAX_CLOUD)
     epsg, left, top, width, height = grid(bbox)
     found = search(bbox, period)
-    days = choose(found, epsg, limit)
+    days = choose(found, epsg, limit, across=bbox["south"] < 0 < bbox["north"])
     if not days:
-        raise RuntimeError(f"{key} {tag}: no scene with at most {limit}% cloud")
-    answer = requests.get(f"{API}/sas/v1/token/sentinel-2-l2a", timeout=60)
-    answer.raise_for_status()
-    token = answer.json()["token"]
+        raise NoScene(f"{key} {tag}: no scene with at most {limit}% cloud")
+    token = patiently(requests.get, f"{API}/sas/v1/token/sentinel-2-l2a", timeout=60)["token"]
 
     out = folder / f"{key}_{tag}.tif"
+    unfinished = out.with_suffix(".part")                  # so that a run that breaks off leaves nothing that looks whole
     shape = dict(driver="GTiff", width=width, height=height, count=len(BANDS), dtype="float32", nodata=0,
                  crs=f"EPSG:{epsg}", transform=from_origin(left, top, METRES, METRES), compress="deflate")
 
@@ -209,7 +254,7 @@ def download(key, period, tag, folder, kind="study"):
     files = {id: {band: f"{asset['href']}?{token}" for band, asset in s["assets"].items()} for id, s in chosen.items()}
     version = {id: s["properties"]["s2:processing_baseline"] for id, s in chosen.items()}
     seen, shows = {}, None
-    with rasterio.open(out, "w", **shape) as composite, ThreadPoolExecutor(8) as pool:
+    with rasterio.open(unfinished, "w", **shape) as composite, workers(8) as pool:
         if kind == "eurosat":
             for id, (bands, when) in zip(chosen, pool.map(twin, chosen.values())):
                 files[id] |= bands
@@ -237,6 +282,7 @@ def download(key, period, tag, folder, kind="study"):
                              "scenes": [{"id": s["id"], "cloud": round(s["properties"]["eo:cloud_cover"], 2),
                                          "processing": version[s["id"]]} for s in scenes]}
                        for day, scenes in days.items()}}
+    unfinished.replace(out)
     out.with_suffix(".json").write_text(json.dumps(record, indent=1) + "\n")
     print(f"{out.name}: {width}x{height} px, from {len(days)} days "
           f"({sum(map(len, days.values()))} of {len(found)} scenes)", flush=True)
@@ -247,7 +293,7 @@ def main(only=None, kind="study"):
     folder.mkdir(parents=True, exist_ok=True)
     for key in [only] if only else SITES:
         for period, tag in ((PERIOD_A, "2016"), (PERIOD_B, "2024")):
-            if (folder / f"{key}_{tag}.json").exists():          # written last, so the picture is whole
+            if there(key, tag, folder, kind):
                 print(f"skip (exists): {key}_{tag}")
                 continue
             download(key, period, tag, folder, kind)

@@ -137,14 +137,38 @@ def test_a_cloudy_day_counts_only_where_no_day_was_clear():
 
 
 class Answer:
-    def __init__(self, content):
-        self.content = content
+    def __init__(self, content, status=200):
+        self.content, self.status_code = content, status
 
     def raise_for_status(self):
-        pass
+        if self.status_code >= 400:
+            raise archive.requests.HTTPError(f"{self.status_code}")
 
     def json(self):
         return self.content
+
+
+def test_a_busy_archive_is_asked_again_and_a_refusal_is_not(monkeypatch):
+    waited, later = [], []
+    monkeypatch.setattr(archive.time, "sleep", waited.append)
+
+    def ask(url, **what):
+        now = later.pop(0)
+        if isinstance(now, Exception):
+            raise now
+        return now
+    lost = archive.requests.ConnectionError("gone")
+    later[:] = [Answer(None, 503), lost, Answer(None, 429), Answer({"fine": True})]
+    assert archive.patiently(ask, "x") == {"fine": True} and waited == [3, 10, 30]
+    later[:] = [Answer(None, 404), Answer({"fine": True})]
+    with pytest.raises(archive.requests.HTTPError, match="404"):
+        archive.patiently(ask, "x")
+    assert len(later) == 1
+    for trouble, error in ((Answer(None, 503), archive.requests.HTTPError), (lost, archive.requests.ConnectionError)):
+        later[:] = [trouble] * 5
+        with pytest.raises(error):
+            archive.patiently(ask, "x")
+        assert not later
 
 
 def test_the_search_turns_every_page(monkeypatch):
@@ -294,7 +318,55 @@ def test_both_years_are_asked_for_as_in_the_study_and_only_once(tmp_path, monkey
     asked = []
     monkeypatch.setattr(archive, "OUT_DIR", str(tmp_path))
     monkeypatch.setattr(archive, "download", lambda key, period, tag, folder, kind: asked.append((key, period, tag, kind)))
-    (tmp_path / "tshopo_drc_2016.json").touch()
-    archive.main("tshopo_drc")
-    archive.main("tshopo_drc", "eurosat")
+    for kind in ("study", "eurosat"):
+        (tmp_path / "tshopo_drc_2016.json").write_text(json.dumps({"kind": kind}))
+        archive.main("tshopo_drc", kind)
     assert asked == [("tshopo_drc", ("2024-06-01", "2024-09-30"), "2024", kind) for kind in ("study", "eurosat")]
+
+
+def test_nothing_that_is_there_is_written_over_or_taken_for_another_kind(tmp_path, monkeypatch):
+    """The study's own composites lie in the same folder under the same names, without a .json. There is no other copy of them."""
+    monkeypatch.setattr(archive, "OUT_DIR", str(tmp_path))
+    monkeypatch.setattr(archive, "download", lambda *a: pytest.fail("it must not get that far"))
+    (tmp_path / "tshopo_drc_2016.tif").write_text("the study's")
+    with pytest.raises(FileExistsError, match="has no .json next to it"):
+        archive.main("tshopo_drc", "clear")
+    (tmp_path / "tshopo_drc_2016.json").write_text('{"kind": "study"}')
+    with pytest.raises(FileExistsError, match="of the kind 'study', not 'clear'"):
+        archive.main("tshopo_drc", "clear")
+    assert (tmp_path / "tshopo_drc_2016.tif").read_text() == "the study's"
+
+
+def test_a_run_that_breaks_off_leaves_nothing_that_looks_whole(tmp_path, monkeypatch):
+    monkeypatch.setattr(archive, "grid", lambda box: (ZONE, LEFT, TOP, 9, 70))
+    monkeypatch.setattr(archive, "search", lambda box, period: [scene(**{band: "nowhere" for band in archive.BANDS})])
+    monkeypatch.setattr(archive.requests, "get", lambda url, timeout: Answer({"token": ""}))
+    monkeypatch.setattr(archive, "read", lambda *a, **how: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        archive.download("rondonia", ("2016-06-01", "2016-09-30"), "2016", tmp_path)
+    assert not archive.there("rondonia", "2016", tmp_path, "study")
+    assert [file.suffix for file in tmp_path.iterdir()] == [".part"]
+
+
+@pytest.mark.parametrize("south, north, half", [(-0.006, 0.004, 32720), (-0.004, 0.006, 32620)])
+def test_a_box_over_the_equator_gets_both_halves_of_its_zone(south, north, half, tmp_path, monkeypatch):
+    """North of the equator the same zone has another number, and its metres count from the equator instead of from the south pole."""
+    box = {"west": -60.01, "south": south, "east": -60.0, "north": north}
+    epsg, left, top, width, height = archive.grid(box)
+    assert epsg == half
+    edge = (top - (10_000_000 if half == 32720 else 0)) // 10                    # the rows that lie north of the equator
+    assert 0 < edge < height
+    monkeypatch.setitem(SITES, "here", {"bbox": box})
+    found = []
+    for zone, tile, its_top, tone in ((32620, "20NMF", 1000, 300), (32720, "20MMV", 10_000_000, 700)):
+        bands = {band: write(tmp_path / f"{tile}{band}.tif", np.full((100, width), tone), zone=zone, left=left, top=its_top) for band in archive.BANDS}
+        found.append(scene(tile=tile, zone=zone, **bands))
+    monkeypatch.setattr(archive, "search", lambda where, period: found)
+    monkeypatch.setattr(archive.requests, "get", lambda url, timeout: Answer({"token": ""}))
+    straight = archive.read
+    monkeypatch.setattr(archive, "read", lambda href, *where, **how: straight(href.removesuffix("?"), *where, **how))
+    archive.download("here", ("2016-06-01", "2016-09-30"), "2016", tmp_path)
+    with rasterio.open(tmp_path / "here_2016.tif") as out:
+        red = out.read(1)
+    assert (red[:edge] == 300).all() and (red[edge:] == 700).all()
+    assert archive.choose(found, 32720, 25) == {"2016-07-01": [found[1]]}        # a box on one side takes its own half alone
