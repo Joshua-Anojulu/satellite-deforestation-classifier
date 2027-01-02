@@ -27,8 +27,7 @@ PLACES = {"rondonia": "Rondônia", "sao_felix_xingu": "São Félix", "mato_gross
           "tshopo_drc": "Tshopo", "mai_ndombe_drc": "Mai-Ndombe", "santa_cruz_bolivia": "Santa Cruz",
           "gran_chaco_paraguay": "Gran Chaco"}                      # in the order of the README
 WAYS = {"cnn": "as it comes", "adabn": "with AdaBN", "taught": "taught the question"}
-SEEDS = [f"resnet50-{seed}" for seed in range(42, 47)]
-CLASSIFIERS = {"resnet50": "ResNet50, trained on EuroSAT (5 times)", "resnet50_frozen": "ResNet50, frozen",
+CLASSIFIERS = {"resnet50": "ResNet50, trained on EuroSAT", "resnet50_frozen": "ResNet50, frozen",
                "dinov2_small": "DINOv2 small, frozen", "dinov2_base": "DINOv2 base, frozen"}
 TAUGHT = {"greenness": "greenness, no network", "colours": "colours, no network", "resnet50_frozen": "ResNet50, frozen",
           "dinov2_small": "DINOv2 small, frozen", "dinov2_base": "DINOv2 base, frozen"}
@@ -61,8 +60,8 @@ def correlation(flagged: int, right: int, lost: int, all_: int) -> float:
 
 
 def collect(folder: Path) -> dict:
-    """scores/<model>/<kind>/<site>.json, as run_all_sites.py and learn_change.py write them, scores/<model>/eurosat.json,
-    and scores/places/<place>.json, as watch.py writes them."""
+    """scores/<model>/<kind>/<site>.json as run_all_sites.py writes them, scores/taught-<features>/<kind>/<site>.json as
+    learn_change.py does, scores/<model>/eurosat.json, and scores/places/<place>.json as watch.py does."""
     out = {"lost": {}, "eurosat": {}, "flagged": {}, "places": {}}
     share = f"{HEADLINE:.2f}"
     for path in sorted(folder.glob("*/eurosat.json")):
@@ -72,7 +71,7 @@ def collect(folder: Path) -> dict:
         model, kind, site = path.parts[-3], path.parts[-2], path.stem
         row = json.loads(path.read_text())
         for way in (way for way in (*WAYS, "ndvi") if way in row):
-            name = "ndvi" if way == "ndvi" else f"{model}, {WAYS[way]}"
+            name = "ndvi" if way == "ndvi" else f"{model.removeprefix('taught-')}, {WAYS[way]}"
             lost = row[way][share]["gfw_reference_cells"]
             assert out["lost"].setdefault(site, lost) == lost, f"{name} at {site} was held against another record"
             counts = [row[way][share]["model_detected_cells"], row[way][share]["true_positives"]]
@@ -97,15 +96,20 @@ def overall(data: dict, kind: str, name: str, how=f1) -> float:
     return mean(scores(data, kind, name, how).values())
 
 
-def five(data: dict, kind: str, way: str, how=f1) -> list[float]:
-    """The mean over the sites for each of the five ResNet50s, from the lowest to the highest."""
-    return sorted(overall(data, kind, f"{seed}, {way}", how) for seed in SEEDS)
+def seeds(data: dict) -> list[str]:
+    """The ResNet50s that were trained again, one for each seed."""
+    return sorted(name for name in data["eurosat"] if name.startswith("resnet50-"))
+
+
+def trained(data: dict, kind: str, way: str, how=f1) -> list[float]:
+    """The mean over the sites for each of them, from the lowest to the highest."""
+    return sorted(overall(data, kind, f"{seed}, {way}", how) for seed in seeds(data))
 
 
 def cell(data, kind, model, way, how):
     if model != "resnet50":
         return f"{overall(data, kind, model + ', ' + way, how):.2f}"
-    got = five(data, kind, way, how)
+    got = trained(data, kind, way, how)
     return f"{mean(got):.2f} ({got[0]:.2f} to {got[-1]:.2f})"
 
 
@@ -118,6 +122,7 @@ def swapped(data, how=f1):
     ways = ("as it comes", "with AdaBN")
     head = ["", *(f"{HEADS[kind]}, {way}" for kind in KINDS for way in ways)]
     rows = [[label, *(cell(data, kind, model, way, how) for kind in KINDS for way in ways)] for model, label in CLASSIFIERS.items()]
+    rows[0][0] += f" ({len(seeds(data))} times)"
     ndvi, every = (["NDVI's rule", *(value for kind in KINDS for value in (f"{overall(data, kind, 'ndvi', how):.2f}", ""))],
                    ["every square called lost", *(value for kind in KINDS for value in (f"{overall(data, kind, 'every square', how):.2f}", ""))])
     return table(head, [*rows, ndvi, every])
@@ -159,7 +164,7 @@ def drawn(data, how=f1):
 
 def page(data: dict) -> dict[str, str]:
     """Every table of docs/backbones.md, by name."""
-    per_site = {f"{seed}, as it comes": f"ResNet50, seed {seed[-2:]}" for seed in SEEDS}
+    per_site = {f"{seed}, as it comes": f"ResNet50, seed {seed[-2:]}" for seed in seeds(data)}
     lessons = {f"{name}, {WAYS['taught']}": label for name, label in TAUGHT.items()}
     return {
         "swapped, F1": swapped(data),

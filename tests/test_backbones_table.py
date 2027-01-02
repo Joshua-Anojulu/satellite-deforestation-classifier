@@ -1,5 +1,8 @@
 """The tables of docs/backbones.md: the arithmetic behind them, and that the page says what the counts say."""
 import json
+import math
+import re
+from statistics import mean, stdev
 
 import numpy as np
 import pytest
@@ -69,13 +72,14 @@ def test_the_results_of_a_run_become_counts(tmp_path):
 
 def test_a_layer_that_was_taught_has_one_result_and_the_same_record(tmp_path):
     written(tmp_path, "dinov2_small", "study", "rondonia", cnn=(10, 5), adabn=(20, 8), ndvi=(30, 9))
-    written(tmp_path, "colours", "study", "rondonia", taught=(50, 30))
+    written(tmp_path, "taught-dinov2_small", "study", "rondonia", taught=(50, 30))
     got = tables.collect(tmp_path)
     assert got["lost"] == {"rondonia": 40}
-    assert got["flagged"]["study"]["colours, taught the question"] == {"rondonia": [50, 30]}
-    other = json.loads((tmp_path / "colours" / "study" / "rondonia.json").read_text())
+    assert got["flagged"]["study"]["dinov2_small, taught the question"] == {"rondonia": [50, 30]}
+    assert got["flagged"]["study"]["dinov2_small, as it comes"] == {"rondonia": [10, 5]}
+    other = json.loads((tmp_path / "taught-dinov2_small" / "study" / "rondonia.json").read_text())
     other["taught"]["0.25"]["gfw_reference_cells"] = 41
-    (tmp_path / "colours" / "study" / "rondonia.json").write_text(json.dumps(other))
+    (tmp_path / "taught-dinov2_small" / "study" / "rondonia.json").write_text(json.dumps(other))
     with pytest.raises(AssertionError, match="another record"):
         tables.collect(tmp_path)
 
@@ -86,3 +90,96 @@ def test_ndvi_has_to_be_the_same_whoever_else_was_scored(tmp_path):
     written(tmp_path, "resnet50-42", "study", "rondonia", cnn=(11, 6), adabn=(21, 7), ndvi=(30, 10))
     with pytest.raises(AssertionError, match="ndvi at rondonia came out in two ways"):
         tables.collect(tmp_path)
+
+
+# ---- the pages and the counts that were kept ----
+
+ROOT = tables.DATA.parents[1]
+KEPT = json.loads(tables.DATA.read_text()) if tables.DATA.exists() else None
+
+
+def words(name):
+    return " ".join((ROOT / name).read_text(encoding="utf-8").replace("**", "").split())
+
+
+def higher(name, rival, kind):
+    """At how many sites the one scores higher than the other."""
+    mine, other = (tables.scores(KEPT, kind, who) for who in (name, rival))
+    return sum(mine[site] > other[site] for site in tables.PLACES)
+
+
+def test_every_table_of_the_page_is_the_one_that_the_counts_give():
+    page = (ROOT / "docs" / "backbones.md").read_text(encoding="utf-8")
+    for name, table in tables.page(KEPT).items():
+        assert f"<!-- {name} -->\n\n{table}\n" in page, name
+
+
+def test_every_count_is_possible():
+    for kind, names in KEPT["flagged"].items():
+        for name, sites in names.items():
+            assert set(sites) == set(tables.PLACES), (kind, name)
+            for site, (flagged, right) in sites.items():
+                assert 0 <= right <= min(flagged, KEPT["lost"][site]) and flagged <= tables.squares(site)
+    assert set(KEPT["places"]) == {*tables.LOT, "kalimantan"}
+    drawn = json.loads((ROOT / "deforestation" / "places.json").read_text())
+    assert list(tables.LOT) == [f"place_{one['number']}" for one in drawn[:12]]
+    for one in drawn[:12]:
+        row = KEPT["places"][f"place_{one['number']}"]
+        assert row["lost"] / row["squares"] == pytest.approx(one["share_lost"], abs=1e-4)
+
+
+def test_the_rule_for_the_swap_says_no():
+    """DINOv2 small would have to beat all five ResNet50s as they come, and all five after AdaBN."""
+    wins = [all(tables.overall(KEPT, "study", f"dinov2_small, {way}") > tables.overall(KEPT, "study", f"{seed}, {way}")
+                for seed in tables.seeds(KEPT)) for way in ("as it comes", "with AdaBN")]
+    assert not all(wins)
+    assert "As a drop-in: no." in words("docs/backbones.md")
+
+
+def test_what_the_page_says_about_the_taught_layer():
+    taught = "dinov2_small, taught the question"
+    rivals = {"resnet50_frozen, taught the question": (6, 6), "greenness, taught the question": (7, None),
+              "colours, taught the question": (5, 6), "ndvi": (4, 7)}
+    for rival, (study, clear) in rivals.items():
+        assert higher(taught, rival, "study") == study, rival
+        assert clear in (None, higher(taught, rival, "clear")), rival
+        assert tables.overall(KEPT, "study", taught) > tables.overall(KEPT, "study", rival)
+        assert tables.overall(KEPT, "clear", taught) > tables.overall(KEPT, "clear", rival)
+    for page in ("README.md", "docs/backbones.md"):
+        before, after, clear = (f"{tables.overall(KEPT, kind, f'dinov2_small, {way}'):.2f}" for kind, way in (
+            ("study", "as it comes"), ("study", "taught the question"), ("clear", "taught the question")))
+        assert (before, after, clear) == ("0.22", "0.40", "0.51")
+        assert re.search(rf"goes from {before} to {after}, and to {clear}", words(page)), page
+
+
+def test_what_the_pages_say_about_the_twelve_places():
+    layer, colours, ndvi, old = ([tables.tried(KEPT, place, name) for place in tables.LOT] for name in tables.RIVALS)
+    assert [sum(a > b for a, b in zip(layer, rival)) for rival in (colours, ndvi)] == [10, 12]
+    where = [(a, b) for a, b in zip(layer, old) if b is not None]
+    assert (len(where), sum(a > b for a, b in where)) == (11, 10)
+    middle, half = mean(layer), 2.200985 * stdev(layer) / math.sqrt(12)                      # Student's t, 11 degrees of freedom
+    flagged, right, lost = (sum(KEPT["places"][place][what] if what == "lost" else KEPT["places"][place]["flagged"]["dinov2_small"][what]
+                                for place in tables.LOT) for what in (0, 1, "lost"))
+    docs, readme = words("docs/backbones.md"), words("README.md")
+    assert f"Its mean F1 there is {middle:.2f}." in docs and f"F1 {middle:.2f} on average" in readme
+    assert f"is {middle - half:.2f} to {middle + half:.2f}, by Student's t over the twelve places" in docs
+    assert f"it flags {flagged:,} squares. {right:,} of them are lost in the record, {100 * right / flagged:.0f} of 100" in docs
+    assert f"it finds {100 * right / lost:.0f} of 100 that are" in docs
+    assert f"It finds {100 * right / lost:.0f} of 100 lost squares, and {100 * right / flagged:.0f} of 100 that it marks" in readme
+    assert f"from {min(layer):.2f} in Borneo to {max(layer):.2f} in Angola" in readme
+    assert layer.index(min(layer)) == list(tables.LOT).index("place_256") and layer.index(max(layer)) == list(tables.LOT).index("place_127")
+    assert f"gets {mean(ndvi):.2f} there, and {mean(b for _, b in where):.2f} on the kind of pictures that suits it better" in readme
+
+
+def test_calling_every_square_lost_beats_the_classifier_of_the_study():
+    """0.17 is the mean that the study found for it. tests/test_published_numbers.py holds that one."""
+    floor = tables.overall(KEPT, "study", "every square")
+    assert f"{floor:.2f}" == "0.19"
+    assert "it got F1 0.17 in eight real forests, and calling every square lost would have got 0.19" in words("README.md")
+
+
+def test_the_kept_layer_is_as_small_as_the_readme_says():
+    from deforestation import learn_change
+    path = learn_change.KEPT / "dinov2_small.json"
+    kept = json.loads(path.read_text())
+    assert f"one layer of {len(kept['weight']) + 1:,} numbers, {len(path.read_bytes()) / 1024:.0f} KB" in words("README.md")

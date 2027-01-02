@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tools.backbones_table import DATA, WAYS, five, overall  # noqa: E402
+from tools.backbones_table import DATA, WAYS, overall, trained  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "question.png"
 LAND, LOSS, NDVI = "#257de0", "#c2417c", "#00b894"              # NDVI as in transfer-gap.png
@@ -31,9 +31,9 @@ def rows(data):
     """(what the row is called, its colour, the value on the study's pictures, the value without the clouds)"""
     def both(name):
         return [overall(data, kind, name) for kind in ("study", "clear")]
-    trained = [mean(five(data, kind, WAYS["cnn"])) for kind in ("study", "clear")]
+    resnets = [mean(trained(data, kind, WAYS["cnn"])) for kind in ("study", "clear")]
     return [
-        ("Which of ten kinds of land is this?", [("ResNet50, trained on EuroSAT", LAND, *trained),
+        ("Which of ten kinds of land is this?", [("ResNet50, trained on EuroSAT", LAND, *resnets),
                                                  *((label, LAND, *both(f"{name}, {WAYS['cnn']}")) for name, label in NETWORKS.items())]),
         ("Was forest lost here?", [("colours, no network", LOSS, *both(f"colours, {WAYS['taught']}")),
                                    *((label, LOSS, *both(f"{name}, {WAYS['taught']}")) for name, label in NETWORKS.items())]),
