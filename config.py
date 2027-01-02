@@ -13,10 +13,12 @@ from pathlib import Path
 # --- Paths -----------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parent
 
-# Everything large lives under one root. The default is the Windows machine the
-# study was run on; set SATCLF_DATA_ROOT to run it anywhere else. (risk/config.py
-# uses RISK_DATA_ROOT the same way.)
-DATA_ROOT = Path(os.environ.get("SATCLF_DATA_ROOT", r"C:\Users\josha\ml-data"))
+# Everything large lives under one root: where SATCLF_DATA_ROOT points, or the
+# folder on the Windows machine that the study was run on, if this is that
+# machine, or else data/ next to this file, which git ignores. (risk/config.py
+# has RISK_DATA_ROOT.)
+STUDY_ROOT = Path(r"C:\Users\josha\ml-data")
+DATA_ROOT = Path(os.environ.get("SATCLF_DATA_ROOT") or (STUDY_ROOT if STUDY_ROOT.is_dir() else PROJECT_ROOT / "data"))
 
 # Dataset lives outside OneDrive (large, regenerable). After extraction this
 # folder must contain the 10 class sub-folders (AnnualCrop/, Forest/, ...).

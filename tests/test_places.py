@@ -1,12 +1,17 @@
 """The lot that draws places for the third test of docs/backbones.md, and the command that looks at any place."""
 import itertools
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 import rasterio
 from rasterio.transform import from_origin
 
+import config
 from deforestation import learn_change, patchify, places, watch
 from deforestation.download_open import grid
 from deforestation.run_all_sites import STRIDE
@@ -23,6 +28,18 @@ def scene(path, box, bands):
                        transform=from_origin(left, top, 10, 10)) as out:
         for band in range(4):
             out.write(bands(band, height, width).astype("float32"), band + 1)
+
+
+def test_on_a_stranger_s_computer_everything_goes_into_data():
+    if config.STUDY_ROOT.is_dir():
+        pytest.skip("this is the machine of the study")
+    root = Path(__file__).resolve().parents[1]
+    ask = [sys.executable, "-c", "import config; print(config.DEFO_DIR)"]
+    for value, want in ((None, root / "data"), ("elsewhere", Path("elsewhere"))):
+        env = {name: v for name, v in os.environ.items() if name != "SATCLF_DATA_ROOT"} | ({"SATCLF_DATA_ROOT": value} if value else {})
+        said = subprocess.run(ask, cwd=root, env=env, capture_output=True, text=True, check=True).stdout.strip()
+        assert Path(said) == want / "deforestation"
+    assert "data/" in (root / ".gitignore").read_text().split()
 
 
 def test_the_tile_of_the_record_is_the_one_the_study_read():
@@ -114,6 +131,15 @@ def test_a_place_next_to_a_site_of_the_study_is_thrown_back(monkeypatch):
     assert SITES["kalimantan"]["bbox"] in places.STUDY
 
 
+@pytest.fixture(autouse=True)
+def the_sites_stay_as_they_are():
+    """A box that somebody asks for joins the sites of the study for as long as the command runs."""
+    before = dict(SITES)
+    yield
+    SITES.clear()
+    SITES.update(before)
+
+
 @pytest.fixture()
 def here(tmp_path, monkeypatch):
     """A place whose eastern half turned from green to bare, and a layer that looks at the near infrared."""
@@ -152,7 +178,7 @@ def test_any_box_becomes_a_picture_and_a_map(here, tmp_path, capsys):
     assert shapes and all(x > middle - 0.001 for x, _ in centres)
     assert min(y for _, y in centres) > BOX["south"] - 0.003 and max(y for _, y in centres) < BOX["north"] + 0.003
     said = capsys.readouterr().out
-    assert f"{len(shapes)} of " in said
+    assert f"{len(shapes):,} of " in said and f"{os.path.relpath(tmp_path / 'watch' / key)}.png" in said
     from PIL import Image
     with Image.open(tmp_path / "watch" / f"{key}.png") as image:
         assert image.width == 3 * 900 + 2 * 16
@@ -183,7 +209,11 @@ def test_every_map_gets_its_own_panel_in_the_order_given(here):
     watch.fetch("here")
     west, east = np.zeros((2, 14, 17), bool)
     west[4:8, 2:6] = east[4:8, 10:14] = True
-    pixels = np.asarray(watch.paint("here", west, east, width=560, across=2)).astype(int)
+    pixels = np.asarray(watch.paint("here", {"west": west, "east": east}, width=560, across=2)).astype(int)
+    for top in (0, (pixels.shape[0] - 16) // 2 + 16):                                # and its name in the corner
+        for left in (0, 576):
+            corner = pixels[top:top + 40, left:left + 60]
+            assert (corner.min(axis=2) > 250).any() and (corner.max(axis=2) < 5).any()
     half, scale = (pixels.shape[0] - 16) // 2, 560 / grid(BOX)[3]
     for left, c in ((0, 2), (576, 10)):
         top = half + 16
@@ -219,12 +249,13 @@ def test_the_layer_and_its_rivals_are_held_against_the_record(here, tmp_path, mo
         return np.tile(np.arange(across) >= across // 2 + 1, (rows, 1))
     monkeypatch.setattr(learn_change, "build_reference", record)
     straight, maps = watch.paint, []
-    monkeypatch.setattr(watch, "paint", lambda key, *flagged, **how: maps.extend(flagged) or straight(key, *flagged, **how))
+    monkeypatch.setattr(watch, "paint", lambda key, flagged, **how: maps.append(flagged) or straight(key, flagged, **how))
     got = watch.try_places(["here"])["here"]
     grid_shape = np.load(tmp_path / "places" / "here_2024.npz")["grid_shape"]
     assert got["squares"] == grid_shape.prod()
     assert got["dinov2_small"]["f1"] > 0.75 and got["ndvi"]["f1"] > 0.75
-    flagged, lost = maps
+    flagged, lost = maps[0].values()
+    assert list(maps[0]) == ["marked", "lost in the record"]
     assert lost.sum() < flagged.sum() and lost.any(0).argmax() == grid_shape[1] // 2 + 1
     assert got["colours"]["true_positives"] == 0                                # this one was made to say the opposite
     assert got["ndvi, as in the study"] == got["ndvi"]                          # here both kinds look the same
