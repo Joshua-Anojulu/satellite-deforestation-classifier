@@ -15,7 +15,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: |
           uv venv --python 3.13 .venv
-          uv pip install --python .venv/bin/python numpy rasterio requests scikit-learn scipy pillow
+          uv pip install --python .venv/bin/python numpy rasterio requests scikit-learn scipy pillow matplotlib seaborn
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           echo "SATCLF_DATA_ROOT=$PWD/data" >> "$GITHUB_ENV"
       - run: python -u -m deforestation.places 20
