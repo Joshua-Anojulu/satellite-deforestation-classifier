@@ -86,3 +86,28 @@ everything and guessing both get 0.
 setting" means that DINOv2 small has to beat all five as they come, and all five after AdaBN. One
 of the two isn't enough. The other pictures and the second measure can't turn a no into a yes. If
 one of them contradicts a yes, the ResNet50 stays as well.
+
+## A second experiment: teach it the question itself
+
+*Written before its first run. Known by then: all of the above, and nothing about this.*
+
+With a frozen backbone, the layer on top takes seconds to train. So it doesn't have to learn ten
+kinds of European land first. It can learn what is really asked: was forest lost in this square?
+For that it gets the features of both pictures of a square, and the record of Global Forest Watch
+at seven of the eight sites. Then it is scored at the eighth, which it has never seen. That is done
+eight times, so that every site is the unseen one once (`deforestation/learn_change.py`).
+
+- **Everything is settled by the seven sites alone:** how strong the weight decay is, from which
+  probability on a square counts as lost, and whether the features are standardised over each
+  picture by itself (the idea of AdaBN) or over the seven sites. Each of the seven is left out in
+  turn, and the choice with the highest mean F1 over them is used at the eighth.
+- **It learns from squares that don't overlap** and is scored on all of them, like everything else.
+- **The rivals:** the same layer on the frozen ResNet50 and on DINOv2 base, and on two things that
+  need no network at all. One is the mean and the spread of the four bands in each picture
+  (`colours`). The other is the mean and the spread of NDVI alone (`greenness`). If one of these two
+  does as well, then the question was the trouble, and the backbone adds nothing.
+- **What counts as better:** a higher mean F1 on the first kind of pictures, and a higher F1 at six
+  or more of the eight sites. Anything else is a tie.
+- **What it can't show:** the record teaches it and the record scores it, so it may learn the
+  record's habits as well. NDVI's rule never sees the record. To be fair to it, the taught greenness
+  is its stand-in.
