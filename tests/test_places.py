@@ -60,6 +60,9 @@ def test_the_share_of_squares_that_the_record_has_as_lost(tmp_path, monkeypatch)
     want = build_reference(places.squares(BOX), str(tmp_path / "10S_070W.tif"), 2016, 2024, min_loss_frac=0.25).mean()
     assert places.share_lost(BOX) == pytest.approx(want)
     assert 0.5 < want < 0.95
+    thin = np.where(np.arange(400) % 10 < 3, years, 0).astype(np.uint8)          # 30% of the eastern half, 15% of all
+    write_record(tmp_path / "10S_070W.tif", thin)
+    assert places.share_lost(BOX) == pytest.approx(want, abs=0.1)
     for year in (16, 25):                                            # before 2017 and after 2024 don't count
         write_record(tmp_path / "10S_070W.tif", np.where(years > 0, year, 0).astype(np.uint8))
         assert places.share_lost(BOX) == 0
@@ -95,6 +98,13 @@ def test_the_lot_is_the_same_every_time_and_keeps_its_rules(monkeypatch):
         assert south <= box["south"] < box["north"] <= north and -180 <= box["west"] < box["east"] <= 180
         assert (round(box["east"] - box["west"], 4), round(box["north"] - box["south"], 4)) == (0.25, 0.25)
         assert not any(places.touches(box, other) for other in [*places.STUDY, *(b for _, b, _ in first[:n])])
+
+
+def test_no_two_places_touch_even_where_they_are_large(monkeypatch):
+    monkeypatch.setattr(places, "share_lost", lambda box: 0.2)
+    monkeypatch.setattr(places, "SIZE", 4)
+    boxes = [box for _, box, _ in itertools.islice(places.draw(), 40)]
+    assert not any(places.touches(a, b) for a, b in itertools.combinations(boxes, 2))
 
 
 def test_a_place_next_to_a_site_of_the_study_is_thrown_back(monkeypatch):
@@ -167,6 +177,22 @@ def test_it_says_when_a_box_lies_where_the_layer_has_never_been(here, capsys):
     north = {"west": 10.01, "south": 46.01, "east": 10.06, "north": 46.05}
     watch.look_at([north[side] for side in ("west", "south", "east", "north")])
     assert "between 22 degrees south and 1 north, and tried nowhere else" in capsys.readouterr().out
+
+
+def test_every_map_gets_its_own_panel_in_the_order_given(here):
+    watch.fetch("here")
+    west, east = np.zeros((2, 14, 17), bool)
+    west[4:8, 2:6] = east[4:8, 10:14] = True
+    pixels = np.asarray(watch.paint("here", west, east, width=560, across=2)).astype(int)
+    half, scale = (pixels.shape[0] - 16) // 2, 560 / grid(BOX)[3]
+    for left, c in ((0, 2), (576, 10)):
+        top = half + 16
+        middle, rim = ((round(top + (r * 32) * scale), round(left + (q * 32) * scale)) for r, q in ((6, c + 2), (6, c + 0.13)))
+        other = middle[0], middle[1] + (1 if c == 2 else -1) * round(8 * 32 * scale)
+        plain = {spot: pixels[spot[0] - half - 16, spot[1] % 576 + 576] for spot in (middle, other)}
+        assert np.abs(pixels[rim] - watch.TINT).max() < 40                          # the edge is solid
+        assert 20 < np.abs(pixels[middle] - plain[middle]).max() < 120              # the inside is tinted
+        assert np.abs(pixels[other] - plain[other]).max() < 15                      # and the other map's part is not
 
 
 def test_a_square_lies_where_it_says(here, tmp_path):
