@@ -32,14 +32,15 @@ BEST = "dinov2_small"
 TINT, RIM = (238, 60, 130), 8              # the colour of what is flagged, and how many pixels of its edge are solid
 
 
-def fetch(key):
+def fetch(key, where=None, kind="clear"):
     """Both pictures of a place, without the clouds. Returns the larger of the two shares that no day saw."""
-    SITES_DIR.mkdir(parents=True, exist_ok=True)
+    where = where or SITES_DIR
+    where.mkdir(parents=True, exist_ok=True)
     empty = []
     for period, tag in ((PERIOD_A, "2016"), (PERIOD_B, "2024")):
-        if not (SITES_DIR / f"{key}_{tag}.json").exists():           # written last, so the picture is whole
-            download(key, period, tag, SITES_DIR, "clear")
-        with rasterio.open(SITES_DIR / f"{key}_{tag}.tif") as scene:
+        if not (where / f"{key}_{tag}.json").exists():               # written last, so the picture is whole
+            download(key, period, tag, where, kind)
+        with rasterio.open(where / f"{key}_{tag}.tif") as scene:
             empty.append(float((scene.read(1) == 0).mean()))
     return max(empty)
 
@@ -123,8 +124,15 @@ def look_at(box):
     print(f"picture and map: {work / key}.png and .geojson")
 
 
+def rule(key, where, work, place):
+    """What NDVI's rule flags."""
+    ndvi_baseline.baseline(*(str(where / f"{key}_{year}.tif") for year in (2016, 2024)), str(work / f"{key}_ndvi.npz"))
+    return np.load(work / f"{key}_ndvi.npz")["change"][place[:, 0], place[:, 1]]
+
+
 def try_places(names):
-    """The layer and its rivals at places where none of them has been, against the record."""
+    """The layer and its rivals at places where none of them has been, against the record. NDVI's rule does better on
+    pictures as in the study, so it gets those as well, where there are any."""
     work, results = folder("places"), {}
     work.mkdir(parents=True, exist_ok=True)
     for key in names:
@@ -135,13 +143,18 @@ def try_places(names):
         if isinstance(empty, str) or empty > 0.01:
             print("PLACE", key, json.dumps({"no_picture": empty}), flush=True)
             continue
-        flags = {name: ask(key, name, work) for name in (BEST, "colours")}
-        place = flags[BEST][1]
-        ndvi_baseline.baseline(str(SITES_DIR / f"{key}_2016.tif"), str(SITES_DIR / f"{key}_2024.tif"), str(work / f"{key}_ndvi.npz"))
-        flags["ndvi"] = np.load(work / f"{key}_ndvi.npz")["change"][place[:, 0], place[:, 1]], place
+        flags = {"colours": ask(key, "colours", work)[0]}
+        flags[BEST], place = ask(key, BEST, work)
+        flags["ndvi"] = rule(key, SITES_DIR, work, place)
+        try:
+            fetch(key, SITES_DIR / "study", "study")
+            flags["ndvi, as in the study"] = rule(key, SITES_DIR / "study", work, place)
+        except RuntimeError as no:
+            print(no)
         lost = learn_change.record(key, work, place)
-        results[key] = {"squares": len(lost), **{name: score(said, lost, 2016, 2024, HEADLINE) for name, (said, _) in flags.items()}}
-        paint(key, union(flags[BEST][0], place), union(lost, place), width=560, across=2).save(work / f"{key}.jpg", quality=88)
+        results[key] = {"squares": len(lost), **{name: score(said, lost, 2016, 2024, HEADLINE) for name, said in flags.items()}}
+        paint(key, union(flags[BEST], place), union(lost, place), width=560, across=2).save(work / f"{key}.jpg", quality=88)
+        (work / f"{key}_result.json").write_text(json.dumps(results[key], indent=1) + "\n")
         print("PLACE", key, json.dumps(results[key]), flush=True)
     return results
 

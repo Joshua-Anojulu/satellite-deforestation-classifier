@@ -20,6 +20,7 @@ from deforestation.download_open import KINDS, grid  # noqa: E402
 from deforestation.patchify import PATCH  # noqa: E402
 from deforestation.run_all_sites import HEADLINE, STRIDE  # noqa: E402
 from deforestation.sites import SITES  # noqa: E402
+from deforestation.watch import BEST  # noqa: E402
 
 DATA = Path(__file__).resolve().parents[1] / "paper" / "backbones.json"
 PLACES = {"rondonia": "Rondônia", "sao_felix_xingu": "São Félix", "mato_grosso": "Mato Grosso", "riau_sumatra": "Riau",
@@ -32,6 +33,12 @@ CLASSIFIERS = {"resnet50": "ResNet50, trained on EuroSAT (5 times)", "resnet50_f
 TAUGHT = {"greenness": "greenness, no network", "colours": "colours, no network", "resnet50_frozen": "ResNet50, frozen",
           "dinov2_small": "DINOv2 small, frozen", "dinov2_base": "DINOv2 base, frozen"}
 HEADS = {"study": "as in the study", "clear": "without the clouds", "eurosat": "in EuroSAT's light"}
+LOT = {"place_14": "Maranhão, Brazil", "place_60": "western Amazon, Brazil", "place_126": "northern Minas Gerais, Brazil",
+       "place_127": "southern Angola", "place_159": "Congo Basin", "place_160": "east coast of Madagascar",
+       "place_197": "Madre de Dios, Peru", "place_220": "northern Mato Grosso, Brazil", "place_226": "foot of the Andes, Peru",
+       "place_246": "central Angola", "place_256": "Central Kalimantan, Indonesia", "place_258": "Bahia, Brazil"}
+RIVALS = {"dinov2_small": "the kept layer", "colours": "taught colours", "ndvi": "NDVI's rule",
+          "ndvi, as in the study": "NDVI's rule, pictures as in the study"}
 
 
 def squares(site: str) -> int:
@@ -54,8 +61,9 @@ def correlation(flagged: int, right: int, lost: int, all_: int) -> float:
 
 
 def collect(folder: Path) -> dict:
-    """scores/<model>/<kind>/<site>.json, as run_all_sites.py and learn_change.py write them, and scores/<model>/eurosat.json."""
-    out = {"lost": {}, "eurosat": {}, "flagged": {}}
+    """scores/<model>/<kind>/<site>.json, as run_all_sites.py and learn_change.py write them, scores/<model>/eurosat.json,
+    and scores/places/<place>.json, as watch.py writes them."""
+    out = {"lost": {}, "eurosat": {}, "flagged": {}, "places": {}}
     share = f"{HEADLINE:.2f}"
     for path in sorted(folder.glob("*/eurosat.json")):
         told = json.loads(path.read_text())
@@ -70,6 +78,10 @@ def collect(folder: Path) -> dict:
             counts = [row[way][share]["model_detected_cells"], row[way][share]["true_positives"]]
             kept = out["flagged"].setdefault(kind, {}).setdefault(name, {})
             assert kept.setdefault(site, counts) == counts, f"{name} at {site} came out in two ways"
+    for path in sorted(folder.glob("places/*.json")):
+        row = json.loads(path.read_text())
+        out["places"][path.stem] = {"squares": row["squares"], "lost": row[BEST]["gfw_reference_cells"], "flagged": {
+            name: [row[name]["model_detected_cells"], row[name]["true_positives"]] for name in RIVALS if name in row}}
     return out
 
 
@@ -126,6 +138,25 @@ def taught(data, how=f1):
                  [[label, *(f"{overall(data, kind, name, how):.2f}" for kind in KINDS)] for name, label in names.items()])
 
 
+def tried(data, place, name, how=f1):
+    """The score of the kept layer or a rival at a place drawn by lot. None if there was no picture for it."""
+    row = data["places"][place]
+    if name == "every square":
+        return how(row["squares"], row["lost"], row["lost"], row["squares"])
+    return how(*row["flagged"][name], row["lost"], row["squares"]) if name in row["flagged"] else None
+
+
+def drawn(data, how=f1):
+    """One row a place, the mean over the twelve, and the ninth site of the study apart from them."""
+    names = {**RIVALS, "every square": "every square"}
+
+    def row(label, places):
+        got = [[v for place in places if (v := tried(data, place, name, how)) is not None] for name in names]
+        return [label, *(f"{mean(values):.2f}" if values else "" for values in got)]
+    return table(["", *names.values()], [*(row(label, [place]) for place, label in LOT.items()), row("**mean of the twelve**", LOT),
+                                         row("Kalimantan, the ninth site of the study", ["kalimantan"])])
+
+
 def page(data: dict) -> dict[str, str]:
     """Every table of docs/backbones.md, by name."""
     per_site = {f"{seed}, as it comes": f"ResNet50, seed {seed[-2:]}" for seed in SEEDS}
@@ -138,6 +169,7 @@ def page(data: dict) -> dict[str, str]:
         "taught, F1": taught(data),
         "taught, correlation": taught(data, correlation),
         "taught, by site": by_site(data, "study", lessons | {"ndvi": "NDVI's rule, not taught"}),
+        "drawn by lot": drawn(data),
     }
 
 

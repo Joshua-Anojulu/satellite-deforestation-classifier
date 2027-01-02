@@ -227,6 +227,8 @@ def test_the_layer_and_its_rivals_are_held_against_the_record(here, tmp_path, mo
     flagged, lost = maps
     assert lost.sum() < flagged.sum() and lost.any(0).argmax() == grid_shape[1] // 2 + 1
     assert got["colours"]["true_positives"] == 0                                # this one was made to say the opposite
+    assert got["ndvi, as in the study"] == got["ndvi"]                          # here both kinds look the same
+    assert [(tag, kind) for _, _, tag, kind in here] == [("2016", "clear"), ("2024", "clear"), ("2016", "study"), ("2024", "study")]
     from PIL import Image
     with Image.open(tmp_path / "places" / "here.jpg") as image:                 # 2016, 2024 / the layer, the record
         assert image.width == 2 * 560 + 16
