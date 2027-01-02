@@ -1,151 +1,47 @@
 name: study
-
-# The comparison of docs/backbones.md from nothing, on GitHub's machines: the pictures of the eight sites,
-# the classifiers and the scores. It needs no account and no graphics card and is free for a public
-# repository. It takes about six hours, half of them for the training of the five ResNet50s.
-
 on:
-  workflow_dispatch:
-
+  push:
+    branches: [early3]
 permissions:
   contents: read
-
+  actions: read
 jobs:
-  pictures:
-    name: ${{ matrix.site }}, ${{ matrix.kind }}
-    runs-on: ubuntu-latest
+  score:
+    name: ${{ matrix.model }} on ${{ matrix.kind }} at ${{ matrix.site }}
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        kind: &kinds [study, clear, eurosat]
+        kind: [study, clear, eurosat]
+        model: [resnet50-42, resnet50-43, resnet50-44, resnet50-45]
         site: [rondonia, sao_felix_xingu, mato_grosso, riau_sumatra, tshopo_drc, mai_ndombe_drc, santa_cruz_bolivia, gran_chaco_paraguay]
+    env:
+      MODEL: ${{ matrix.model }}
+      SITE: ${{ matrix.site }}
+      KIND: ${{ matrix.kind }}
     steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - &uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - &install
-        name: Install, with torch for a machine without a graphics card
-        run: |
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: |
           uv venv --python 3.13 .venv
           uv pip install --python .venv/bin/python torch torchvision --index-url https://download.pytorch.org/whl/cpu
           uv pip install --python .venv/bin/python timm numpy rasterio requests scikit-learn scipy matplotlib seaborn pillow
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           echo "SATCLF_DATA_ROOT=$PWD/data" >> "$GITHUB_ENV"
-      - run: python -m deforestation.download_open --kind "${{ matrix.kind }}" "${{ matrix.site }}"
-      - uses: &upload actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          run-id: 53291011361
+          github-token: ${{ github.token }}
           name: pictures-${{ matrix.kind }}-${{ matrix.site }}
           path: data/deforestation/sites
-          retention-days: 7
-
-  frozen:
-    name: one layer on ${{ matrix.model }}
-    runs-on: &fast ubuntu-24.04-arm       # all of them have bfloat16, which makes classifying three times as fast
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        model: [resnet50_frozen, dinov2_small, dinov2_base]
-    steps:
-      - *checkout
-      - *uv
-      - *install
-      - run: python download_data.py
-      - run: python -m src.probe "${{ matrix.model }}"
-      - run: cp "data/satclf-outputs/${{ matrix.model }}_eurosat_probe.json" data/satclf-outputs/eurosat.json
-      - uses: *upload
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          run-id: 53283243651
+          github-token: ${{ github.token }}
           name: model-${{ matrix.model }}
           path: data/satclf-outputs
-          retention-days: 7
-
-  trained:
-    name: ResNet50, seed ${{ matrix.seed }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 355
-    strategy:
-      fail-fast: false
-      matrix:
-        seed: [42, 43, 44, 45, 46]
-    steps:
-      - name: Is this processor fast enough?
-        # Without bfloat16 the training takes longer than the six hours that a job may run.
-        # Machines differ, so "Re-run failed jobs" finds another one.
-        run: |
-          lscpu | grep "Model name"
-          grep -q avx512_bf16 /proc/cpuinfo
-      - *checkout
-      - *uv
-      - *install
-      - run: python download_data.py
-      - run: python -m src.train --seed "${{ matrix.seed }}"
-      - run: python -m src.evaluate
-      - run: cp data/satclf-outputs/test_metrics.json data/satclf-outputs/eurosat.json
-      - uses: *upload
-        with:
-          name: model-resnet50-${{ matrix.seed }}
-          path: data/satclf-outputs
-          retention-days: 7
-
-  score:
-    name: ${{ matrix.model }}, ${{ matrix.kind }}
-    needs: [pictures, frozen, trained]
-    runs-on: *fast
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      matrix:
-        kind: *kinds
-        model: [resnet50_frozen, dinov2_small, dinov2_base, resnet50-42, resnet50-43, resnet50-44, resnet50-45, resnet50-46]
-    env:
-      MODEL: ${{ matrix.model }}
-      KIND: ${{ matrix.kind }}
-    steps:
-      - *checkout
-      - *uv
-      - *install
-      - uses: &download actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: pictures-${{ matrix.kind }}-*
-          merge-multiple: true
-          path: data/deforestation/sites
-      - uses: *download
-        with:
-          name: model-${{ matrix.model }}
-          path: data/satclf-outputs
-      - run: python -m deforestation.run_all_sites --backbone "${MODEL%-4[0-9]}"
-      - run: |
-          mkdir -p "scores/$MODEL/$KIND"
-          cp data/satclf-outputs/eurosat.json "scores/$MODEL/"
-          find data/deforestation/multi -name "*_result.json" | while read -r file; do
-            cp "$file" "scores/$MODEL/$KIND/$(basename "$file" _result.json).json"
-          done
-      - uses: *upload
-        with:
-          name: score-${{ matrix.model }}-${{ matrix.kind }}
-          path: scores
-          retention-days: 7
-
-  table:
-    needs: score
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - *checkout
-      - *uv
-      - *install
-      - uses: *download
-        with:
-          pattern: score-*
-          merge-multiple: true
-          path: scores
-      - run: python -m tools.backbones_table collect scores | tee -a "$GITHUB_STEP_SUMMARY"
-      - run: cat paper/backbones.json
-      - uses: *upload
-        with:
-          name: backbones
-          path: paper/backbones.json
+      - run: python -m deforestation.run_all_sites --backbone resnet50 --site "$SITE"
+      - run: echo "RESULT $MODEL|$KIND $SITE $(tr -d '\n' < "$(find data/deforestation/multi -name "*_result.json")")"
