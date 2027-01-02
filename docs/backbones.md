@@ -124,8 +124,8 @@ in turn. So no site of the study can say any more how good it is. New places can
 - **Twelve places, drawn by lot** (`deforestation/places.py`): a box of 0.25 by 0.25 degrees anywhere
   on Earth between the latitudes of the northernmost and the southernmost site. It counts if the record
   has at least 3% of its squares as lost, as at every site of the study, and if it touches none of them.
-  A place without a picture in one of the two years is replaced by the next one. Nobody looks at a
-  place before the layer has had its one try there.
+  A place without a picture in one of the two years, or with more than 1% of it missing, is replaced by
+  the next one. Nobody looks at a place before the layer has had its one try there.
 - **The ninth site of the study gets one try too.** Kalimantan was left out because of the clouds in
   2016. It is counted apart.
 - **The rivals:** the taught colours, kept in the same way, and NDVI's rule.

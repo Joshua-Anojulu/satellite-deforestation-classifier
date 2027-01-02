@@ -82,18 +82,55 @@ def test_where_the_share_of_loss_differs_the_common_scale_is_better():
 def test_only_squares_that_do_not_overlap_teach(sites, over):
     between = {name: {**site, "lost": np.where((site["place"] % 2 == 0).all(1), site["lost"], ~site["lost"])} for name, site in sites.items()}
     for key in "abcd":
-        same = [change.teach(s, ["a", "b", "c"], over, [1e-2])(key)[0] for s in (sites, between)]
+        same = [change.teach(s, ["a", "b", "c"], over, [1e-2])[0].says(sites[key]["sides"]) for s in (sites, between)]
         assert np.array_equal(*same)
 
 
-def test_the_common_scale_comes_from_the_sites_it_learns_from():
-    sites = {"a": made_up(0), "b": made_up(1), "far": made_up(2, offset=1000)}
-    rows = change.prepare(sites, "the sites", ["a", "b"])
-    both = np.concatenate([rows["a"], rows["b"]])
-    assert np.allclose(both.mean(0), 0, atol=1e-6) and np.allclose(both.std(0), 1, atol=1e-4)
-    assert rows["far"][:, 4].mean() > 100
-    alone = change.prepare(sites, "the picture", ["a", "b"])["far"]
-    assert np.allclose(alone.mean(0), 0, atol=1e-6) and np.allclose(alone.std(0), 1, atol=1e-4)
+@pytest.mark.parametrize("over", change.OVER)
+def test_the_layer_takes_the_features_as_they_are(over, monkeypatch):
+    """The common scale is that of the sites it learned from, each year by itself, and it's folded into the weights."""
+    from src import probe
+    given = []
+    straight = probe.fit
+    monkeypatch.setattr(probe, "fit", lambda rows, lost, decay, **how: given.append((rows, straight(rows, lost, decay, **how))) or given[-1][1])
+    sites = {"a": made_up(0), "b": made_up(1, offset=3), "far": made_up(2, offset=1000)}
+    for site in sites.values():
+        site["sides"][0][:, 1] *= 50                                                 # one feature on another scale
+    layer, = change.teach(sites, ["a", "b"], over, [1e-2])
+    rows, (weight, bias) = given[0]
+    sides = [np.concatenate([sites[key]["sides"][n] for key in "ab"]) for n in (0, 1)]
+    for n, key in enumerate("ab"):
+        site, apart = sites[key], (sites[key]["place"] % 2 == 0).all(1)
+        like = site["sides"] if over == "the picture" else sides
+        want = np.hstack([(side - by.mean(0)) / by.std(0) for side, by in zip(site["sides"], like)])
+        got = rows[:apart.sum()] if n == 0 else rows[-apart.sum():]
+        assert np.allclose(got.numpy(), want[apart], atol=1e-4)
+        scores = want @ weight.numpy().T + bias.numpy()
+        assert layer.says(site["sides"]) == pytest.approx(np.exp(scores[:, 1]) / np.exp(scores).sum(1), abs=1e-4)
+    far = layer.says(sites["far"]["sides"])
+    assert (np.ptp(far) > 0.5) if over == "the picture" else (np.ptp(far) < 1e-6)      # 1000 away from all it has seen
+
+
+def test_a_kept_layer_says_the_same_when_it_is_read_again(sites, tmp_path, monkeypatch):
+    monkeypatch.setattr(change, "KEPT", tmp_path / "layers")
+    layer, limit, how = change.finish(sites, DECAYS, LIMITS)
+    change.write(change.KEPT / "colours.json", "colours", layer, limit, how)
+    features, again, at = change.read("colours")
+    assert (features, at) == ("colours", limit)
+    new = made_up(99)
+    assert again.says(new["sides"]) == pytest.approx(layer.says(new["sides"]), abs=1e-4)
+    assert f1(again.says(new["sides"]) >= at, new["lost"]) > 0.75
+
+
+def test_the_kept_layer_is_taught_everywhere_and_set_up_where_it_was_not(sites, monkeypatch):
+    asked = []
+    straight = change.teach
+    monkeypatch.setattr(change, "teach", lambda s, learn_from, over, decays: asked.append((tuple(learn_from), over, tuple(decays))) or straight(s, learn_from, over, decays))
+    _, limit, how = change.finish(sites, DECAYS, LIMITS)
+    tried, kept = asked[:-1], asked[-1]
+    assert sorted(tried) == sorted((tuple(k for k in "abcd" if k != aside), over, tuple(DECAYS)) for aside in "abcd" for over in change.OVER)
+    assert kept == (tuple("abcd"), how["standardised_over"], (how["weight_decay"],))
+    assert limit == how["limit"]
 
 
 def test_f1_at_every_limit():
