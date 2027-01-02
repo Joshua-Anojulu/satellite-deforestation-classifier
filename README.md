@@ -1,7 +1,56 @@
 # Satellite deforestation classifier
 
-**An image classifier can be right 98% of the time on its benchmark and be nearly useless
-in a real forest. This project measures how far it falls, and what helps.**
+**Give it a box on the map. It fetches free satellite pictures from 2016 and 2024 and marks
+where forest was lost. It needs no account and no graphics card.**
+
+![Four satellite pictures of the same 27 by 28 km in southern Angola. In 2016 there are small fields along two dry valleys. In 2024 they have spread into the forest between them. Below, in pink, what it marks and what Global Forest Watch has as lost. The two nearly agree.](docs/angola.jpg)
+
+*Southern Angola in 2016 and in 2024. Below left is what it marks, and below right what Global Forest
+Watch has, the public record of where trees were really lost. Of the twelve places it was tried at,
+this is the one it does best at. Contains modified Copernicus Sentinel data 2016 and 2024.*
+
+**How good is it?** It got one try at twelve places in the tropics that were drawn by lot, and that
+it had never seen. There its score against the record is **F1 0.54** on average, from 0.28 in
+Borneo to 0.75 in Angola. F1 is high only when a detector finds most of what was lost and raises few
+false alarms, and 1 would be perfect. It finds 61 of 100 lost squares, and 45 of 100 that it marks
+are lost in the record. NDVI, a greenness index worked out from red light and the infrared just
+beyond it, with nothing learned in it, gets 0.14 there, and 0.21 on the kind of pictures that suits it
+better.
+
+**How it got there.** This began as a study of a failure. An image classifier can be right 98% of the
+time on its benchmark and be nearly useless in a real forest: asked what kind of land each square
+showed in 2016 and in 2024, it got F1 0.17 in eight real forests, and calling every square lost would
+have got 0.19. Then [dyl-joseph](https://github.com/Joshua-Anojulu/satellite-deforestation-classifier/issues/1)
+suggested a frozen DINOv2, a network that Meta trained on 142 million pictures, in place of the
+classifier's own. Put in its place, it does no better. But with a frozen network only one small layer
+is left to train, and that layer can learn another question: not what kind of land this is, but
+whether forest was lost. Taught by the record at seven of the forests and asked at the eighth, the
+same network goes from 0.22 to **0.40**, and to **0.51** once the clouds are taken out of the pictures.
+
+![Dot plot of the mean F1 over the eight sites. Asked which of ten kinds of land a square shows, every network lands between 0.19 and 0.32, close to the 0.19 of calling every square lost. Taught to say whether forest was lost, DINOv2 small reaches 0.40, and 0.51 without the clouds.](docs/question.png)
+
+[docs/backbones.md](docs/backbones.md) has the three experiments behind this, each planned in writing
+before it ran, and what they can't show.
+
+## Try it
+
+```bash
+git clone https://github.com/Joshua-Anojulu/satellite-deforestation-classifier
+cd satellite-deforestation-classifier
+uv venv && source .venv/bin/activate     # .venv\Scripts\activate on Windows
+uv pip install torch torchvision timm numpy scipy rasterio requests pillow matplotlib
+python -m deforestation.watch 17.29 -14.01 17.54 -13.76      # west south east north
+```
+
+It writes a picture like the one above, without the last panel, and the marked squares as GeoJSON. On a
+computer with four cores and no graphics card this box took eleven minutes. Or without installing
+anything: fork the repository, open Actions, watch, Run workflow, and type the box.
+
+What it learned is one layer of 1,537 numbers, 18 KB (`deforestation/layers/dinov2_small.json`). It
+has seen places between 22 degrees south and 1 degree north, and it compares 2016 with 2024. Anything
+else is untested.
+
+## The study: from 98% to 0.17
 
 I take two free satellite pictures of the same piece of forest, one from 2016 and one
 from 2024, and ask the classifier which squares, 640 m wide, stopped being forest. Then I
@@ -10,11 +59,8 @@ really lost. I did that at eight places where forest is being cleared, in Brazil
 Paraguay, Indonesia and the Congo Basin.
 
 The classifier scores **98.3% on EuroSAT**, the European benchmark it was trained on. In
-the real forests its score against the public record is **F1 0.17** on average. F1 is high
-only when a detector finds most of what was lost and raises few false alarms, and 1 would
-be perfect. At three of the eight sites the classifier finds nothing usable at all. NDVI, a
-greenness index worked out from red light and the infrared just beyond it, with nothing
-learned in it, scores **0.34** on the same squares.
+the real forests its score against the public record is **F1 0.17** on average. At three of the
+eight sites the classifier finds nothing usable at all. NDVI scores **0.34** on the same squares.
 
 ![Dot plot of F1 against Global Forest Watch at eight deforestation frontiers. Three dots per site: ResNet50 with no adaptation, ResNet50 with AdaBN, and an NDVI difference. The plain ResNet50 sits at 0.00 at Tshopo, Mai-Ndombe and Gran Chaco. At São Félix its dot is hidden behind the one with AdaBN. Across the eight sites the means are 0.17 for the plain ResNet50, 0.25 with AdaBN and 0.34 for NDVI.](docs/transfer-gap.png)
 
@@ -30,14 +76,22 @@ has the highest mean and still breaks on its own, finding 2 of 383 loss cells at
 
 ## What you can check here, and what you cannot
 
-The multi-site run writes `multi_site_results.json` next to the Sentinel-2 composites,
-which are several gigabytes and sit outside the repository. **That file is not committed,
+**Everything on this page about the frozen networks can be done again from nothing**, by anybody and for
+free: `.github/workflows/study.yml` fetches the pictures, trains the networks and scores them on GitHub's
+machines. The counts behind every number are in `paper/backbones.json`.
+
+The study's own run is another matter. It wrote `multi_site_results.json` next to the Sentinel-2
+composites, which are several gigabytes and sit outside the repository. **That file is not committed,
 so the per-site numbers below cannot be re-derived here without re-running the pipeline**,
 which needs a free Copernicus account and about a day. `paper/results_summary.md` is the
 record that was kept of those runs.
 
 `pytest` checks a good part of what can be checked without the imagery:
 
+- **The tables of the three experiments**, and the sentences at the top of this page, are worked out
+  again from the counts.
+- **That the eighth site has no say.** The layer that is scored at a site must not have seen its
+  record, nor been set up with it. A test turns that record around, and the answer has to stay the same.
 - **The classifier numbers.** Both confusion matrices were committed as pictures and are
   raw counts, so the accuracy, the macro-F1, every per-class F1 and the Forest recall
   follow by addition: 2,653 of 2,700 for the RGB model, 2,652 for the 13-band one, one
@@ -104,11 +158,11 @@ git clone https://github.com/Joshua-Anojulu/satellite-deforestation-classifier
 cd satellite-deforestation-classifier
 uv venv && source .venv/bin/activate     # .venv\Scripts\activate on Windows
 uv pip install -r requirements-dev.txt   # no torch, about 30 seconds
-pytest -q                                # 480 pass, 20 skip on Linux, about 40 seconds
+pytest -q                                # 555 pass, 23 skip on Linux, about a minute
 python tools/plot_transfer_gap.py        # redraws the figure above, byte for byte
 ```
 
-That is the whole of what runs without data. Training needs `requirements.txt` as well
+That is the whole of what runs without data. Training the classifier needs `requirements.txt` as well
 (torch and torchvision), EuroSAT (about 90 MB, fetched by `download_data.py`), and about
 20 minutes on an RTX 4060 laptop GPU:
 
@@ -128,13 +182,32 @@ python -m deforestation.run_all_sites        # CNN / AdaBN / NDVI, scored vs GFW
 python -m deforestation.plot_multisite       # paper/figures/multisite_f1_comparison.png
 ```
 
-Large files default to a folder on the Windows machine this was written on. Set
-`SATCLF_DATA_ROOT` (and `RISK_DATA_ROOT` for `risk/`) to put them anywhere else. Three scripts of
-`risk/` still have that folder written into them.
+Teaching the layer needs neither an account nor EuroSAT:
+
+```bash
+python -m deforestation.download_open --kind clear     # the same eight sites from open archives, without the clouds
+python -m deforestation.learn_change dinov2_small      # taught at seven sites, scored at the eighth, eight times
+python -m deforestation.learn_change dinov2_small --keep      # taught at all eight, and kept for watch.py
+python -m deforestation.watch --places                 # the twelve places that were drawn by lot
+```
+
+Large files go into `data/`, which git ignores, or wherever `SATCLF_DATA_ROOT` points. `risk/` has a
+`RISK_DATA_ROOT` of its own, and three of its scripts still name a folder on the Windows machine they
+were written on.
 
 ## How it works
 
-**Classifier.** ResNet50 with ImageNet weights, final layer swapped for 10 classes, trained
+**The layer that was taught the question.** Every square is looked at by DINOv2 small in both pictures. That
+gives 768 numbers a picture: its summary of the square, and the average over its 256 patches. One linear layer
+turns the 1,536 numbers into a probability that forest was lost. It learned from the record at the eight sites, from
+squares that don't overlap. How strong its weight decay is and from which probability on a square counts were
+settled by leaving each site out in turn. Nothing of DINOv2 itself is trained.
+
+**Its pictures.** All Sentinel-2 scenes from June to September, however cloudy, without the pixels that ESA's own
+map calls cloud, shadow or broken. Of the days that are left, each pixel is the value that a quarter of them
+lie below, because haze only ever makes it brighter.
+
+**Classifier.** The rest is the study. ResNet50 with ImageNet weights, final layer swapped for 10 classes, trained
 on EuroSAT RGB in two phases: head only for 10 epochs at lr 1e-3, then everything for 8
 epochs at 1e-4. Seeded 80/10/10 split, batch 64, mixed precision, best checkpoint by
 validation accuracy. 98.26% test accuracy on 2,700 held-out images, macro-F1 0.982. The
@@ -190,18 +263,21 @@ can only shift and stretch each colour, and nothing at all for histogram matchin
 ```
 config.py              paths, hyper-parameters, class names
 download_data.py       fetch and arrange EuroSAT
-src/                   the classifier: data, model, train, evaluate (RGB and 13-band)
-deforestation/         sites.py, patchify, classify_patches, change_detection,
+src/                   the classifier: data, model, train, evaluate (RGB and 13-band),
+                       and backbones.py and probe.py for the frozen networks
+deforestation/         watch.py (any box), learn_change.py (teaches the layer), layers/ (what it learned),
+                       places.py (the lot), download_open.py (pictures without an account)
+                       and the study: sites.py, patchify, classify_patches, change_detection,
                        ndvi_baseline, validate_gfw, run_all_sites, plot_multisite
 experiments/           da_ablation.py, the controlled domain-adaptation comparison
-tools/                 results_table.py and plot_transfer_gap.py (the figure above)
+tools/                 the tables and the two figures above, from the committed results
 tests/                 the rules, the detectors, AdaBN, the published numbers and the settings behind them
-paper/                 paper.md, paper.tex, results_summary.md, figures/
-docs/                  the figure above, and notes/ for the two packages below
+paper/                 paper.md, paper.tex, results_summary.md, backbones.json, figures/
+docs/                  backbones.md, the pictures above, and notes/ for the two packages below
 ```
 
-That is about 3,900 lines. Two further packages, seven times that size, belong to another
-question and are not part of the result above:
+That is about 6,400 lines. Two further packages, four times that size, belong to another
+question and are not part of the results above:
 
 - `risk/` asks whether forest-condition history predicts clearing inside a frontier,
   beyond where clearing already is. That study is retired, and the code is kept as a record.
@@ -216,6 +292,10 @@ question and are not part of the result above:
 
 ## What this does not do
 
+- The taught layer learned from Global Forest Watch and is scored against it. Where that record is wrong, it
+  is taught the mistake, and no number here shows it.
+- It learned from 2016 against 2024 and from dry seasons between June and September. Other years and other
+  seasons are untested.
 - The classifier learned from European scenes and is applied to tropical forest.
 - EuroSAT is split at random, so squares cut from the same scene can be in both training and
   test. The 98.3% may owe something to that.
@@ -234,7 +314,9 @@ question and are not part of the result above:
 
 - EuroSAT: Helber et al., *IEEE JSTARS*, 2019.
 - Forest-loss reference: Hansen et al., *Science*, 2013, through Global Forest Watch.
-- Imagery: Copernicus Sentinel-2 (ESA), via the Copernicus Data Space Ecosystem.
+- Imagery: Copernicus Sentinel-2 (ESA). The study got it through the Copernicus Data Space Ecosystem, everything
+  since through Microsoft's Planetary Computer and Google's public bucket.
+- DINOv2: Oquab et al., *Transactions on Machine Learning Research*, 2024. Weights by Meta, Apache 2.0.
 - Roads, for `forecast/` only: © OpenStreetMap contributors, Open Database License, in the extracts of
   Geofabrik. This repository keeps counts and checksums of them and no map data.
 

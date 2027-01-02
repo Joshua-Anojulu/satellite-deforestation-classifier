@@ -2,23 +2,197 @@
 
 [Issue 1](https://github.com/Joshua-Anojulu/satellite-deforestation-classifier/issues/1)
 asks for it: swap the ResNet50 for a small DINOv2 or DINOv3 that somebody else has trained
-and that stays as it is. This page says how the two are compared. Most of it was written before the
-first run, so that the result can't decide what counts as a good one. What came later says so.
+and that stays as it is. Three experiments answer that. Each was planned on this page before it
+ran, so that the result can't decide what counts as a good one. The plans are below the results.
 
-## Two questions
+1. **As a drop-in: no.** With a layer on top that learned EuroSAT's ten kinds of land, DINOv2 finds
+   forest loss a little worse than the ResNet50 does.
+2. **With another question: yes.** With a layer that learned the question itself, was forest lost here,
+   the same frozen DINOv2 goes from 0.22 to 0.40, and to 0.51 on pictures without the clouds.
+3. **At places nobody chose: yes.** That layer was kept and tried once at twelve places drawn by lot. Its
+   mean F1 there is 0.54.
+
+![Dot plot of the mean F1 over the eight sites. Asked which of ten kinds of land a square shows, every network
+lands between 0.19 and 0.32, close to the 0.19 of calling every square lost. Taught to say whether forest was lost,
+DINOv2 small reaches 0.40, and 0.51 without the clouds.](question.png)
+
+## 1. As a drop-in
+
+The rule asked DINOv2 small to beat every one of the newly trained ResNet50s on pictures as in the study, both
+as they come and after AdaBN. It beats none of them either way. So the ResNet50 stays.
+
+*3 of the 5 trainings are in. The others are still running.*
+
+F1 against the record, as the mean over the eight sites. For the trained ResNet50s it's the mean over the
+trainings, with the lowest and the highest.
+
+<!-- swapped, F1 -->
+
+|  | as in the study, as it comes | as in the study, with AdaBN | without the clouds, as it comes | without the clouds, with AdaBN | in EuroSAT's light, as it comes | in EuroSAT's light, with AdaBN |
+| --- | --- | --- | --- | --- | --- | --- |
+| ResNet50, trained on EuroSAT (3 times) | 0.24 (0.24 to 0.25) | 0.24 (0.24 to 0.25) | 0.31 (0.30 to 0.32) | 0.28 (0.28 to 0.28) | 0.26 (0.22 to 0.31) | 0.27 (0.27 to 0.27) |
+| ResNet50, frozen | 0.20 | 0.10 | 0.22 | 0.11 | 0.26 | 0.11 |
+| DINOv2 small, frozen | 0.22 | 0.22 | 0.26 | 0.25 | 0.25 | 0.22 |
+| DINOv2 base, frozen | 0.19 | 0.20 | 0.20 | 0.24 | 0.23 | 0.20 |
+| NDVI's rule | 0.36 |  | 0.22 |  | 0.17 |  |
+| every square called lost | 0.19 |  | 0.19 |  | 0.19 |  |
+
+- **The benchmark says little about the forest.** On EuroSAT's test images the trained ResNet50s are right
+  98.4% of the time, DINOv2 base 97.7%, DINOv2 small 97.0%, and the ResNet50 that never saw EuroSAT
+  95.9%. DINOv2 base beats the small one there and loses to it here.
+- **Size isn't what's missing.** DINOv2 base has four times the weights of the small one and does no better.
+- **AdaBN ruins the frozen ResNet50.** Probably because its layer learned from features that were standardised
+  with ImageNet's statistics, and AdaBN takes those away.
+- **The collapse of the study comes back in part.** As in the study, every training falls at both Congo sites
+  (F1 0.03 to 0.08 at Tshopo, 0.00 to 0.10 at Mai-Ndombe). Gran Chaco, at 0.00 in the study, has 0.63 here. AdaBN lifts
+  Tshopo again (0.20 to 0.25), but not Mai-Ndombe (0.04 to 0.06). Over the eight sites it gains nothing this time: 0.24
+  without it, 0.24 with it.
+
+The correlation between flags and losses says the same:
+
+<!-- swapped, correlation -->
+
+|  | as in the study, as it comes | as in the study, with AdaBN | without the clouds, as it comes | without the clouds, with AdaBN | in EuroSAT's light, as it comes | in EuroSAT's light, with AdaBN |
+| --- | --- | --- | --- | --- | --- | --- |
+| ResNet50, trained on EuroSAT (3 times) | 0.23 (0.22 to 0.25) | 0.22 (0.21 to 0.23) | 0.29 (0.28 to 0.30) | 0.26 (0.25 to 0.27) | 0.27 (0.24 to 0.30) | 0.26 (0.25 to 0.26) |
+| ResNet50, frozen | 0.22 | 0.07 | 0.24 | 0.07 | 0.25 | 0.07 |
+| DINOv2 small, frozen | 0.21 | 0.21 | 0.25 | 0.24 | 0.23 | 0.22 |
+| DINOv2 base, frozen | 0.20 | 0.19 | 0.20 | 0.24 | 0.21 | 0.20 |
+| NDVI's rule | 0.30 |  | 0.28 |  | 0.22 |  |
+| every square called lost | 0.00 |  | 0.00 |  | 0.00 |  |
+
+Site by site, on pictures as in the study, as it comes:
+
+<!-- swapped, by site -->
+
+|  | Rondônia | São Félix | Mato Grosso | Riau | Tshopo | Mai-Ndombe | Santa Cruz | Gran Chaco | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ResNet50, seed 42 | 0.27 | 0.31 | 0.43 | 0.04 | 0.08 | 0.00 | 0.14 | 0.63 | 0.24 |
+| ResNet50, seed 44 | 0.26 | 0.23 | 0.50 | 0.13 | 0.05 | 0.10 | 0.13 | 0.63 | 0.25 |
+| ResNet50, seed 45 | 0.27 | 0.28 | 0.45 | 0.06 | 0.03 | 0.01 | 0.15 | 0.63 | 0.24 |
+| DINOv2 small | 0.27 | 0.09 | 0.46 | 0.20 | 0.04 | 0.11 | 0.10 | 0.49 | 0.22 |
+| NDVI's rule | 0.47 | 0.28 | 0.70 | 0.13 | 0.46 | 0.36 | 0.00 | 0.50 | 0.36 |
+| every square | 0.13 | 0.23 | 0.08 | 0.28 | 0.50 | 0.15 | 0.13 | 0.06 | 0.19 |
+
+## 2. Taught the question itself
+
+The mean F1 over the eight sites, each scored by a layer that has never seen it:
+
+<!-- taught, F1 -->
+
+|  | as in the study | without the clouds | in EuroSAT's light |
+| --- | --- | --- | --- |
+| greenness, no network | 0.15 | 0.27 | 0.28 |
+| colours, no network | 0.27 | 0.41 | 0.31 |
+| ResNet50, frozen | 0.33 | 0.41 | 0.33 |
+| DINOv2 small, frozen | 0.40 | 0.51 | 0.40 |
+| DINOv2 base, frozen | 0.42 | 0.52 | 0.43 |
+| NDVI's rule, not taught | 0.36 | 0.22 | 0.17 |
+
+- **By the rule set beforehand** (a higher mean on pictures as in the study, and higher at six or more of the
+  eight sites) DINOv2 small beats the frozen ResNet50 (at 6 of 8) and the greenness (at 7). Against the plain
+  colours it's a tie: 0.40 against 0.27, but higher at only 5 of 8. Against NDVI's rule it's a tie as well:
+  0.40 against 0.36, and higher at 4 of 8.
+- **Without the clouds** it beats all of them: the ResNet50 and the colours at 6 of 8, NDVI's rule at 7 of 8.
+- **DINOv2 base ties with the small one:** 0.42 against 0.40, and higher at 4 of 8.
+- For the ResNet50 the strongest weight decay on offer was picked nearly everywhere. A stronger one
+  might do better. That wasn't tried, because the plan didn't have it.
+
+The correlation:
+
+<!-- taught, correlation -->
+
+|  | as in the study | without the clouds | in EuroSAT's light |
+| --- | --- | --- | --- |
+| greenness, no network | 0.13 | 0.26 | 0.24 |
+| colours, no network | 0.24 | 0.38 | 0.29 |
+| ResNet50, frozen | 0.26 | 0.35 | 0.27 |
+| DINOv2 small, frozen | 0.34 | 0.44 | 0.33 |
+| DINOv2 base, frozen | 0.36 | 0.45 | 0.37 |
+| NDVI's rule, not taught | 0.30 | 0.28 | 0.22 |
+
+Site by site, on pictures as in the study:
+
+<!-- taught, by site -->
+
+|  | Rondônia | São Félix | Mato Grosso | Riau | Tshopo | Mai-Ndombe | Santa Cruz | Gran Chaco | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| greenness, no network | 0.25 | 0.12 | 0.15 | 0.25 | 0.29 | 0.15 | 0.02 | 0.00 | 0.15 |
+| colours, no network | 0.25 | 0.48 | 0.16 | 0.46 | 0.24 | 0.00 | 0.00 | 0.59 | 0.27 |
+| ResNet50, frozen | 0.39 | 0.40 | 0.17 | 0.30 | 0.18 | 0.36 | 0.23 | 0.58 | 0.33 |
+| DINOv2 small, frozen | 0.53 | 0.45 | 0.54 | 0.34 | 0.27 | 0.32 | 0.29 | 0.49 | 0.40 |
+| DINOv2 base, frozen | 0.55 | 0.43 | 0.56 | 0.37 | 0.18 | 0.27 | 0.28 | 0.70 | 0.42 |
+| NDVI's rule, not taught | 0.47 | 0.28 | 0.70 | 0.13 | 0.46 | 0.36 | 0.00 | 0.50 | 0.36 |
+
+## 3. At places drawn by lot
+
+The layer for others to use (`deforestation/layers/dinov2_small.json`, 18 KB) was taught at all eight sites on
+pictures without the clouds. It got one try at each of twelve places that nobody had chosen or looked at:
+
+<!-- drawn by lot -->
+
+|  | the kept layer | taught colours | NDVI's rule | NDVI's rule, pictures as in the study | every square |
+| --- | --- | --- | --- | --- | --- |
+| Maranhão, Brazil | 0.48 | 0.37 | 0.04 | 0.19 | 0.30 |
+| western Amazon, Brazil | 0.66 | 0.70 | 0.02 | 0.04 | 0.10 |
+| northern Minas Gerais, Brazil | 0.54 | 0.00 | 0.00 | 0.00 | 0.19 |
+| southern Angola | 0.75 | 0.44 | 0.24 | 0.19 | 0.25 |
+| Congo Basin | 0.33 | 0.03 | 0.00 | 0.36 | 0.23 |
+| east coast of Madagascar | 0.63 | 0.14 | 0.01 | 0.01 | 0.58 |
+| Madre de Dios, Peru | 0.65 | 0.74 | 0.32 | 0.39 | 0.23 |
+| northern Mato Grosso, Brazil | 0.53 | 0.48 | 0.33 | 0.34 | 0.39 |
+| foot of the Andes, Peru | 0.66 | 0.57 | 0.56 | 0.60 | 0.14 |
+| central Angola | 0.53 | 0.00 | 0.14 | 0.00 | 0.24 |
+| Central Kalimantan, Indonesia | 0.28 | 0.28 | 0.05 |  | 0.19 |
+| Bahia, Brazil | 0.39 | 0.21 | 0.03 | 0.17 | 0.30 |
+| **mean of the twelve** | 0.54 | 0.33 | 0.14 | 0.21 | 0.26 |
+| Kalimantan, the ninth site of the study | 0.27 | 0.18 | 0.01 |  | 0.08 |
+
+- **By the rule set beforehand** (a higher mean, and higher at nine or more of the twelve) it beats the taught colours
+  (at 10 of 12) and NDVI's rule (at all 12).
+- The 95% interval for its mean is 0.44 to 0.63, by Student's t over the twelve places.
+- Over all twelve it flags 18,438 squares. 8,223 of them are lost in the record, 45 of 100, and it finds
+  61 of 100 that are.
+- NDVI's rule does better on pictures as in the study (0.36 against 0.22 at the eight sites). So afterwards it got
+  those at the twelve places as well, where there were any. It's still lower at 10 of 11.
+- Calling every square lost gets 0.58 on the coast of Madagascar, because 41 of 100 squares are lost there. The layer's
+  0.63 is little more.
+
+![Four satellite pictures of the same 27 by 28 km in southern Angola. In 2016 there are small fields along two dry
+valleys. In 2024 they have spread into the forest between them. Below, in pink, what the layer flags and what
+Global Forest Watch has as lost. The two nearly agree.](angola.jpg)
+
+*Southern Angola in 2016 and 2024. Below, what the layer flags and what the record has. It's the best of the twelve, with an F1 of
+0.75. Contains modified Copernicus Sentinel data 2016 and 2024.*
+
+## Do it again
+
+`.github/workflows/study.yml` does all three from nothing on GitHub's free machines, without an account anywhere else: fork the
+repository, open Actions, study, Run workflow. The numbers here come from the runs
+[53291011361](https://github.com/Joshua-Anojulu/satellite-deforestation-classifier/actions/runs/53291011361) (pictures, networks, first experiment),
+[53297371388](https://github.com/Joshua-Anojulu/satellite-deforestation-classifier/actions/runs/53297371388) (second) and
+[53309549151](https://github.com/Joshua-Anojulu/satellite-deforestation-classifier/actions/runs/53309549151) (third), all of
+2 January 2027. `paper/backbones.json` keeps the counts, and `tests/test_backbones_table.py` works every table on this
+page out of them again. Two runs of the same thing differ by a few thousandths, because processors differ.
+
+---
+
+## The plans, as they were written
+
+### Two questions
 
 1. **On the benchmark:** does it beat the 98.26% of the ResNet50 on EuroSAT?
 2. **In the forest:** does it find forest loss better at the eight sites? This is the one that
    matters here. The ResNet50 falls from 98% to an F1 of 0.17 there, and that isn't for lack of
    room on the benchmark.
 
-## What stays the same
+### What stays the same
 
 The 27,000 EuroSAT images and their split, 224 px, the colours of every scene matched to
 EuroSAT, the 640 m squares, the rule for forest loss, the record of Global Forest Watch and
 the way it is scored. Only the classifier changes.
 
-## What is compared
+### What is compared
 
 | Classifier | What it is there for |
 |---|---|
@@ -37,19 +211,19 @@ not in this repository. The pictures are fetched anew, from an archive that need
 have to be scored on the same pictures, or the difference could come from the pictures. Five
 times, because training has luck in it, and one run alone can't show how much.
 
-## When the backbone gets swapped
+### When the backbone gets swapped
 
 If DINOv2 small has a higher mean F1 over the eight sites than **every one** of the five
 ResNet50s, in the same setting, with AdaBN or without. If it lands among them, that is a tie
 and the ResNet50 stays. EuroSAT doesn't decide.
 
-## How the pictures are checked
+### How the pictures are checked
 
 NDVI needs no model, so its F1 tells whether the new pictures are as good as the old ones. In
 the study its mean was 0.337. If it is far from that here, the two sets of pictures differ
 too much for the numbers on this page to be read next to those in the README.
 
-## Added after the first look at the pictures, before any score
+### Added after the first look at the pictures, before any score
 
 The rule of the study is a median over all scenes with at most 25% cloud. Where few scenes pass
 it, the clouds stay in the picture: at Tshopo the one of 2024 is the middle of two scenes, and
@@ -63,7 +237,7 @@ pictures as the study made them. The second shows what they make of the forest.
 At that point no classifier had been scored on either kind. NDVI had been scored on the first
 one and on an earlier try of the second.
 
-## Added after the first scores, before those that decide
+### Added after the first scores, before those that decide
 
 Known by then: NDVI on all pictures, DINOv2 small at all eight sites on the first kind and at most
 of them on the others, and the frozen ResNet50 at six sites on the second kind. Not known: any score
@@ -87,7 +261,7 @@ setting" means that DINOv2 small has to beat all five as they come, and all five
 of the two isn't enough. The other pictures and the second measure can't turn a no into a yes. If
 one of them contradicts a yes, the ResNet50 stays as well.
 
-## A second experiment: teach it the question itself
+### A second experiment: teach it the question itself
 
 *Written before its first run. Known by then: all of the above, and nothing about this.*
 
@@ -112,7 +286,7 @@ eight times, so that every site is the unseen one once (`deforestation/learn_cha
   record's habits as well. NDVI's rule never sees the record. To be fair to it, the taught greenness
   is its stand-in.
 
-## A third test: places drawn by lot
+### A third test: places drawn by lot
 
 *Written when the second experiment had its results for DINOv2 small, and before a layer was kept or any
 of these places was drawn.*
