@@ -87,12 +87,15 @@ def test_one_day_takes_the_shift_off_and_keeps_nothing_apart_from_dark():
 def test_the_median_is_over_the_days_that_saw_the_pixel():
     nothing = np.nan
     days = [np.array([[1, 10, nothing]], np.float32), np.array([[3, nothing, nothing]], np.float32), np.array([[8, 20, nothing]], np.float32)]
-    assert archive.median(days).tolist() == [[3, 15, 0]]
+    assert archive.point(days).tolist() == [[3, 15, 0]]
 
 
-def test_the_strips_of_the_median_don_t_show():
-    days = list(np.random.default_rng(0).uniform(1, 9, size=(5, 200, 7)).astype(np.float32))
-    assert np.array_equal(archive.median(days), np.median(np.stack(days), axis=0))
+@pytest.mark.parametrize("share", [0.5, 0.25])
+def test_the_strips_don_t_show_and_the_value_is_the_one_numpy_finds(share):
+    days = np.random.default_rng(0).uniform(1, 9, size=(6, 200, 7)).astype(np.float32)
+    days[np.random.default_rng(1).random(days.shape) < 0.3] = np.nan                    # clouds, or the edge of a scene
+    days[0, np.isnan(days).all(axis=0)] = 5
+    assert archive.point(list(days), share) == pytest.approx(np.nanpercentile(days, 100 * share, axis=0), rel=1e-6)
 
 
 def test_a_scene_is_read_onto_the_grid_wherever_it_lies(tmp_path):
@@ -129,7 +132,7 @@ def test_the_map_of_the_clouds_is_twice_as_coarse_and_may_begin_half_a_pixel_ear
 def test_a_cloudy_day_counts_only_where_no_day_was_clear():
     days = [np.array([[10, 10, np.nan]], np.float32), np.array([[90, 90, 90]], np.float32), np.array([[30, 70, np.nan]], np.float32)]
     clear = [np.array([[True, False, True]]), np.array([[False, False, False]]), np.array([[True, False, True]])]
-    assert archive.median(days, clear).tolist() == [[20, 70, 90]]     # two clear days, none, and one cloudy one alone
+    assert archive.point(days, 0.5, clear).tolist() == [[20, 70, 90]]     # two clear days, none, and one cloudy one alone
 
 
 class Answer:
@@ -199,7 +202,7 @@ def test_without_the_clouds_every_scene_counts_and_its_cloudy_pixels_don_t(tmp_p
     monkeypatch.setattr(archive, "read", lambda href, *where, **how: straight(href.removesuffix("?"), *where, **how))
     archive.download("rondonia", ("2016-06-01", "2016-09-30"), "2016", tmp_path, clear=True)
     with rasterio.open(tmp_path / "rondonia_2016.tif") as out:
-        assert out.read(1).tolist() == [[300, 300, 500, 500]] * 2     # both days on the left, on the right only the second
+        assert out.read(1).tolist() == [[200, 200, 500, 500]] * 2     # a quarter of the way from 100 to 500, and one day alone
     record = json.loads((tmp_path / "rondonia_2016.json").read_text())
     assert (record["max_cloud"], record["never_clear"], len(record["days"])) == (100, 0.0, 3)
 

@@ -7,7 +7,7 @@ which hands the public Sentinel-2 archive to anybody, and works the median out h
 
   the boxes, the two dry seasons and the cloud limit    sites.py and download_sites.py
   what was photographed on one day                      one picture
-  a pixel                                               the median over the days that saw it
+  a pixel                                               the median of the days that saw it
 
 The two archives don't hold the same files. For 2016 the Planetary Computer has the scenes
 as an early version of ESA's software processed them (02.12), and that software also decides
@@ -17,7 +17,9 @@ equal to them. Next to every composite, a .json lists the scenes that went into 
 A limit for whole scenes leaves clouds in the picture where few scenes pass it: two at Riau,
 two and three at Tshopo. With --clear every scene of the season counts, however cloudy, and
 ESA's own map of each scene says which of its pixels are clouds, shadows or broken. Those are
-left out of the median, except where no day was clear.
+left out, except where no day was clear. The map misses haze and the rims of clouds, and both
+only ever make a pixel brighter. So a pixel is not the median of the days that are left. It is
+the value that a quarter of them lie below.
 
 Run:  python -m deforestation.download_open            # all sites
       python -m deforestation.download_open rondonia   # one site
@@ -143,17 +145,20 @@ def one_day(pictures, are_shifted):
     return out
 
 
-def median(days, clear=None):
-    """Over the days that saw a pixel, or over the clear ones among them if there are any. 0 where no day saw it."""
+def point(days, share=0.5, clear=None):
+    """For every pixel the value that `share` of its days lie below, so a half gives the median. Only the clear days
+    count if `clear` says which ones they are, and if there are any. 0 where no day saw the pixel."""
     stack = np.stack(days)
     if clear is not None:
         clear = np.stack(clear) & ~np.isnan(stack)
         stack[~clear & clear.any(axis=0)] = np.nan
     out = np.zeros(stack.shape[1:], dtype=np.float32)
     for row in range(0, stack.shape[1], 64):          # in strips, which needs a fraction of the memory
-        strip = stack[:, row:row + 64]
-        seen = ~np.isnan(strip).all(axis=0)
-        out[row:row + 64][seen] = np.nanmedian(strip[:, seen], axis=0)
+        strip = np.sort(stack[:, row:row + 64], axis=0)                 # the days that didn't see a pixel come last
+        seen = (~np.isnan(strip)).sum(axis=0)
+        place = share * np.maximum(seen - 1, 0)
+        low, high = (np.take_along_axis(strip, side(place).astype(int)[None], axis=0)[0] for side in (np.floor, np.ceil))
+        out[row:row + 64] = np.where(seen > 0, low + (place - np.floor(place)) * (high - low), 0)
     return out
 
 
@@ -184,7 +189,7 @@ def download(key, period, tag, folder, clear=False):
             shows = [np.maximum.reduce(maps) == 1 for maps in fetch("SCL", read_map)]
         for number, band in enumerate(BANDS, 1):
             layers = [one_day(pictures, [shifted(s) for s in days[day]]) for day, pictures in zip(days, fetch(band, read))]
-            composite.write(median(layers, shows), number)
+            composite.write(point(layers, 0.25 if clear else 0.5, shows), number)
             composite.set_band_description(number, band)
             seen = {day: round(float(1 - np.isnan(layer).mean()), 4) for day, layer in zip(days, layers)}
 
@@ -196,7 +201,7 @@ def download(key, period, tag, folder, clear=False):
                                          "processing": s["properties"]["s2:processing_baseline"]} for s in scenes]}
                        for day, scenes in days.items()}}
     out.with_suffix(".json").write_text(json.dumps(record, indent=1) + "\n")
-    print(f"{out.name}: {width}x{height} px, median of {len(days)} days "
+    print(f"{out.name}: {width}x{height} px, from {len(days)} days "
           f"({sum(map(len, days.values()))} of {len(found)} scenes)", flush=True)
 
 

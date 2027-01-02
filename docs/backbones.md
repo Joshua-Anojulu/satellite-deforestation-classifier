@@ -54,6 +54,11 @@ too much for the numbers on this page to be read next to those in the README.
 The rule of the study is a median over all scenes with at most 25% cloud. Where few scenes pass
 it, the clouds stay in the picture: at Tshopo the one of 2024 is the middle of two scenes, and
 most of it is cloud. So every classifier is scored on a second set as well: every scene of the
-season, with the cloudy pixels taken out by ESA's own map of each scene (`--clear`). The first set
-shows what the classifiers make of the pictures as the study made them. The second shows what
-they make of the forest.
+season, with the cloudy pixels taken out by ESA's own map of each scene, and of the days that are
+left the value that a quarter of them lie below, because haze only ever makes a pixel brighter
+(`--clear`). I chose that rule out of eight by looking at the pictures of Tshopo, Mai-Ndombe,
+Riau and Santa Cruz. The first set shows what the classifiers make of the pictures as the study
+made them. The second shows what they make of the forest.
+
+At that point no classifier had been scored on either set. NDVI had been scored on the first
+one and on an earlier try of the second.
