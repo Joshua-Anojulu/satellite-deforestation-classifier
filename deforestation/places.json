@@ -1,0 +1,22 @@
+[
+ {"number": 14, "bbox": {"west": -45.5, "south": -4.42, "east": -45.25, "north": -4.17}, "share_lost": 0.1738, "gfc_tile": "00N_050W"},
+ {"number": 60, "bbox": {"west": -68.38, "south": -9.12, "east": -68.13, "north": -8.87}, "share_lost": 0.0543, "gfc_tile": "00N_070W"},
+ {"number": 126, "bbox": {"west": -43.34, "south": -15.26, "east": -43.09, "north": -15.01}, "share_lost": 0.1075, "gfc_tile": "10S_050W"},
+ {"number": 127, "bbox": {"west": 17.29, "south": -14.01, "east": 17.54, "north": -13.76}, "share_lost": 0.1456, "gfc_tile": "10S_010E"},
+ {"number": 159, "bbox": {"west": 17.7, "south": -0.46, "east": 17.95, "north": -0.21}, "share_lost": 0.1305, "gfc_tile": "00N_010E"},
+ {"number": 160, "bbox": {"west": 48.98, "south": -18.75, "east": 49.23, "north": -18.5}, "share_lost": 0.4124, "gfc_tile": "10S_040E"},
+ {"number": 197, "bbox": {"west": -69.67, "south": -12.68, "east": -69.42, "north": -12.43}, "share_lost": 0.1297, "gfc_tile": "10S_070W"},
+ {"number": 220, "bbox": {"west": -54.42, "south": -10.37, "east": -54.17, "north": -10.12}, "share_lost": 0.2391, "gfc_tile": "10S_060W"},
+ {"number": 226, "bbox": {"west": -70.81, "south": -13.07, "east": -70.56, "north": -12.82}, "share_lost": 0.0757, "gfc_tile": "10S_080W"},
+ {"number": 246, "bbox": {"west": 16.8, "south": -11.47, "east": 17.05, "north": -11.22}, "share_lost": 0.138, "gfc_tile": "10S_010E"},
+ {"number": 256, "bbox": {"west": 111.75, "south": -2.16, "east": 112.0, "north": -1.91}, "share_lost": 0.1045, "gfc_tile": "00N_110E"},
+ {"number": 258, "bbox": {"west": -38.28, "south": -12.27, "east": -38.03, "north": -12.02}, "share_lost": 0.1759, "gfc_tile": "10S_040W"},
+ {"number": 262, "bbox": {"west": 30.32, "south": -10.37, "east": 30.57, "north": -10.12}, "share_lost": 0.2116, "gfc_tile": "10S_030E"},
+ {"number": 280, "bbox": {"west": 24.11, "south": -0.7, "east": 24.36, "north": -0.45}, "share_lost": 0.1748, "gfc_tile": "00N_020E"},
+ {"number": 281, "bbox": {"west": -61.32, "south": -21.68, "east": -61.07, "north": -21.43}, "share_lost": 0.0792, "gfc_tile": "20S_070W"},
+ {"number": 301, "bbox": {"west": -54.78, "south": -18.7, "east": -54.53, "north": -18.45}, "share_lost": 0.0312, "gfc_tile": "10S_060W"},
+ {"number": 309, "bbox": {"west": 121.56, "south": -4.49, "east": 121.81, "north": -4.24}, "share_lost": 0.1158, "gfc_tile": "00N_120E"},
+ {"number": 315, "bbox": {"west": -51.95, "south": -8.57, "east": -51.7, "north": -8.32}, "share_lost": 0.3574, "gfc_tile": "00N_060W"},
+ {"number": 342, "bbox": {"west": -65.57, "south": -15.92, "east": -65.32, "north": -15.67}, "share_lost": 0.0891, "gfc_tile": "10S_070W"},
+ {"number": 359, "bbox": {"west": -47.05, "south": -2.35, "east": -46.8, "north": -2.1}, "share_lost": 0.2353, "gfc_tile": "00N_050W"}
+]
