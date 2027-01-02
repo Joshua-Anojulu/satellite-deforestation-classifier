@@ -116,6 +116,22 @@ def test_a_scene_between_the_pixels_of_the_grid_is_refused(tmp_path):
         archive.read(write(tmp_path / "c.tif", np.ones((4, 4)), zone=32719), ZONE, LEFT, TOP, 2, 2)
 
 
+def test_the_map_of_the_clouds_is_twice_as_coarse_and_may_begin_half_a_pixel_earlier(tmp_path):
+    classes = [[4, 5, 9], [3, 0, 6], [10, 7, 1]]             # green, bare, cloud / shadow, nothing, water / cirrus, unclear, broken
+    path = write(tmp_path / "map.tif", classes, size=20)
+    says = np.array([[1, 1, 2], [2, 0, 1], [2, 1, 2]])
+    fine = says.repeat(2, axis=0).repeat(2, axis=1)
+    assert archive.read_map(path, ZONE, LEFT, TOP, 6, 6).tolist() == fine.tolist()
+    assert archive.read_map(path, ZONE, LEFT + 10, TOP - 10, 4, 3).tolist() == fine[1:4, 1:5].tolist()
+    assert archive.read_map(path, ZONE, LEFT + 10, TOP, 3, 5).tolist() == fine[:5, 1:4].tolist()
+
+
+def test_a_cloudy_day_counts_only_where_no_day_was_clear():
+    days = [np.array([[10, 10, np.nan]], np.float32), np.array([[90, 90, 90]], np.float32), np.array([[30, 70, np.nan]], np.float32)]
+    clear = [np.array([[True, False, True]]), np.array([[False, False, False]]), np.array([[True, False, True]])]
+    assert archive.median(days, clear).tolist() == [[20, 70, 90]]     # two clear days, none, and one cloudy one alone
+
+
 class Answer:
     def __init__(self, content):
         self.content = content
@@ -169,6 +185,25 @@ def test_a_site_comes_out_as_the_median_in_red_green_blue_and_near_infrared(tmp_
         {"id": "2024-07-21 20LMP 05.11", "cloud": 10.0, "processing": "05.11"}]}
 
 
+def test_without_the_clouds_every_scene_counts_and_its_cloudy_pixels_don_t(tmp_path, monkeypatch):
+    """Two scenes of one day that overlap, one of them sees a cloud there; and a day that is cloudy as a whole."""
+    found = []
+    for day, tile, tone, classes, cloud in (("2016-07-01", "20LMP", 100, [[4, 4]], 1), ("2016-07-01", "20LMQ", 100, [[0, 9]], 40),
+                                            ("2016-07-11", "20LMP", 500, [[5, 5]], 3), ("2016-08-20", "20LMP", 9000, [[9, 9]], 99)):
+        bands = {band: write(tmp_path / f"{day}{tile}{band}.tif", np.full((2, 4), tone)) for band in archive.BANDS}
+        found.append(scene(day, tile, cloud, SCL=write(tmp_path / f"{day}{tile}SCL.tif", classes, size=20), **bands))
+    monkeypatch.setattr(archive, "grid", lambda box: (ZONE, LEFT, TOP, 4, 2))
+    monkeypatch.setattr(archive, "search", lambda box, period: found)
+    monkeypatch.setattr(archive.requests, "get", lambda url, timeout: Answer({"token": ""}))
+    straight = archive.read
+    monkeypatch.setattr(archive, "read", lambda href, *where, **how: straight(href.removesuffix("?"), *where, **how))
+    archive.download("rondonia", ("2016-06-01", "2016-09-30"), "2016", tmp_path, clear=True)
+    with rasterio.open(tmp_path / "rondonia_2016.tif") as out:
+        assert out.read(1).tolist() == [[300, 300, 500, 500]] * 2     # both days on the left, on the right only the second
+    record = json.loads((tmp_path / "rondonia_2016.json").read_text())
+    assert (record["max_cloud"], record["never_clear"], len(record["days"])) == (100, 0.0, 3)
+
+
 def test_it_says_so_when_every_scene_is_too_cloudy(tmp_path, monkeypatch):
     monkeypatch.setattr(archive, "search", lambda box, period: [scene(cloud=70)])
     with pytest.raises(RuntimeError, match="no scene with at most 25% cloud"):
@@ -178,7 +213,8 @@ def test_it_says_so_when_every_scene_is_too_cloudy(tmp_path, monkeypatch):
 def test_both_years_are_asked_for_as_in_the_study_and_only_once(tmp_path, monkeypatch):
     asked = []
     monkeypatch.setattr(archive, "OUT_DIR", str(tmp_path))
-    monkeypatch.setattr(archive, "download", lambda key, period, tag, folder: asked.append((key, period, tag)))
+    monkeypatch.setattr(archive, "download", lambda key, period, tag, folder, clear: asked.append((key, period, tag, clear)))
     (tmp_path / "tshopo_drc_2016.json").touch()
     archive.main("tshopo_drc")
-    assert asked == [("tshopo_drc", ("2024-06-01", "2024-09-30"), "2024")]
+    archive.main("tshopo_drc", clear=True)
+    assert asked == [("tshopo_drc", ("2024-06-01", "2024-09-30"), "2024", clear) for clear in (False, True)]

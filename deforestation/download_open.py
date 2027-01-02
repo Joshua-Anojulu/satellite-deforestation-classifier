@@ -14,9 +14,16 @@ as an early version of ESA's software processed them (02.12), and that software 
 how cloudy a scene is. So the composites come close to the ones of the study and are not
 equal to them. Next to every composite, a .json lists the scenes that went into it.
 
+A limit for whole scenes leaves clouds in the picture where few scenes pass it: two at Riau,
+two and three at Tshopo. With --clear every scene of the season counts, however cloudy, and
+ESA's own map of each scene says which of its pixels are clouds, shadows or broken. Those are
+left out of the median, except where no day was clear.
+
 Run:  python -m deforestation.download_open            # all sites
       python -m deforestation.download_open rondonia   # one site
+      python -m deforestation.download_open --clear    # without the clouds
 """
+import argparse
 import json
 import math
 import sys
@@ -39,6 +46,9 @@ METRES = 10
 # Since version 04.00 ESA adds 1000 to every pixel, so that dark ones can't fall below zero.
 # A median over both kinds, or an NDVI between them, needs that taken off again.
 SHIFTED_SINCE, SHIFT = (4, 0), 1000
+# The classes of ESA's map ("SCL", 20 m) that hide the ground: broken pixels, the shadow of a cloud, clouds of
+# medium and high probability, thin cirrus, and snow, which at these sites is a cloud. 0 means that nothing is there.
+HIDDEN = (1, 3, 8, 9, 10, 11)
 CURL = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "GDAL_HTTP_MAX_RETRY": "6", "GDAL_HTTP_RETRY_DELAY": "3"}
 
 
@@ -95,13 +105,13 @@ def search(bbox, period):
     return found
 
 
-def read(href, epsg, left, top, width, height):
+def read(href, epsg, left, top, width, height, metres=METRES):
     """One band of one scene on the grid, 0 where the scene has nothing."""
     out = np.zeros((height, width), dtype=np.uint16)
     with rasterio.Env(**CURL), rasterio.open(href) as scene:
-        if scene.crs.to_epsg() != epsg or scene.res != (METRES, METRES):
-            raise ValueError(f"{href.split('?')[0]} is not on the {METRES} m lattice of EPSG:{epsg}")
-        across, down = (left - scene.transform.c) / METRES, (scene.transform.f - top) / METRES
+        if scene.crs.to_epsg() != epsg or scene.res != (metres, metres):
+            raise ValueError(f"{href.split('?')[0]} is not on the {metres} m lattice of EPSG:{epsg}")
+        across, down = (left - scene.transform.c) / metres, (scene.transform.f - top) / metres
         if across != int(across) or down != int(down):
             raise ValueError(f"{href.split('?')[0]} lies between the pixels of the grid")
         x0, y0 = max(0, int(across)), max(0, int(down))
@@ -110,6 +120,16 @@ def read(href, epsg, left, top, width, height):
             x, y = x0 - int(across), y0 - int(down)
             out[y:y + y1 - y0, x:x + x1 - x0] = scene.read(1, window=Window(x0, y0, x1 - x0, y1 - y0))
     return out
+
+
+def read_map(href, epsg, left, top, width, height):
+    """ESA's map of a scene, whose pixels are 20 m wide, on the grid of 10 m: 0 where the scene has nothing,
+    1 where the ground shows, 2 where something hides it."""
+    west, north = left // 20 * 20, -(-top // 20) * 20
+    x, y = (left - west) // METRES, (north - top) // METRES
+    coarse = read(href, epsg, west, north, (x + width + 1) // 2, (y + height + 1) // 2, metres=20)
+    fine = coarse.repeat(2, axis=0).repeat(2, axis=1)[y:y + height, x:x + width]
+    return (fine > 0).astype(np.uint8) + np.isin(fine, HIDDEN)
 
 
 def one_day(pictures, are_shifted):
@@ -123,9 +143,12 @@ def one_day(pictures, are_shifted):
     return out
 
 
-def median(days):
-    """Over the days that saw a pixel. 0 where none did."""
+def median(days, clear=None):
+    """Over the days that saw a pixel, or over the clear ones among them if there are any. 0 where no day saw it."""
     stack = np.stack(days)
+    if clear is not None:
+        clear = np.stack(clear) & ~np.isnan(stack)
+        stack[~clear & clear.any(axis=0)] = np.nan
     out = np.zeros(stack.shape[1:], dtype=np.float32)
     for row in range(0, stack.shape[1], 64):          # in strips, which needs a fraction of the memory
         strip = stack[:, row:row + 64]
@@ -134,8 +157,8 @@ def median(days):
     return out
 
 
-def download(key, period, tag, folder):
-    bbox, limit = SITES[key]["bbox"], SITES[key].get("max_cloud", MAX_CLOUD)
+def download(key, period, tag, folder, clear=False):
+    bbox, limit = SITES[key]["bbox"], 100 if clear else SITES[key].get("max_cloud", MAX_CLOUD)
     epsg, left, top, width, height = grid(bbox)
     found = search(bbox, period)
     days = choose(found, epsg, limit)
@@ -148,18 +171,26 @@ def download(key, period, tag, folder):
     out = folder / f"{key}_{tag}.tif"
     shape = dict(driver="GTiff", width=width, height=height, count=len(BANDS), dtype="float32", nodata=0,
                  crs=f"EPSG:{epsg}", transform=from_origin(left, top, METRES, METRES), compress="deflate")
-    seen = {}
+
+    def fetch(band, how):
+        """Every scene's band, day by day."""
+        jobs = {day: [pool.submit(how, f"{s['assets'][band]['href']}?{token}", epsg, left, top, width, height)
+                      for s in scenes] for day, scenes in days.items()}
+        return [[job.result() for job in jobs[day]] for day in days]
+
+    seen, shows = {}, None
     with rasterio.open(out, "w", **shape) as composite, ThreadPoolExecutor(8) as pool:
+        if clear:                # where two scenes of one day overlap, a pixel is clear if neither calls it a cloud
+            shows = [np.maximum.reduce(maps) == 1 for maps in fetch("SCL", read_map)]
         for number, band in enumerate(BANDS, 1):
-            jobs = {day: [pool.submit(read, f"{s['assets'][band]['href']}?{token}", epsg, left, top, width, height)
-                          for s in scenes] for day, scenes in days.items()}
-            layers = [one_day([job.result() for job in jobs[day]], [shifted(s) for s in days[day]]) for day in days]
-            composite.write(median(layers), number)
+            layers = [one_day(pictures, [shifted(s) for s in days[day]]) for day, pictures in zip(days, fetch(band, read))]
+            composite.write(median(layers, shows), number)
             composite.set_band_description(number, band)
             seen = {day: round(float(1 - np.isnan(layer).mean()), 4) for day, layer in zip(days, layers)}
 
     record = {"site": key, "period": list(period), "max_cloud": limit, "grid": [epsg, left, top, width, height],
               "scenes_in_the_period": len(found),
+              "never_clear": round(float(1 - np.logical_or.reduce(shows).mean()), 4) if clear else None,
               "days": {day: {"share_of_the_box": seen[day],
                              "scenes": [{"id": s["id"], "cloud": round(s["properties"]["eo:cloud_cover"], 2),
                                          "processing": s["properties"]["s2:processing_baseline"]} for s in scenes]}
@@ -169,7 +200,7 @@ def download(key, period, tag, folder):
           f"({sum(map(len, days.values()))} of {len(found)} scenes)", flush=True)
 
 
-def main(only=None):
+def main(only=None, clear=False):
     folder = Path(OUT_DIR)
     folder.mkdir(parents=True, exist_ok=True)
     for key in [only] if only else SITES:
@@ -177,8 +208,12 @@ def main(only=None):
             if (folder / f"{key}_{tag}.json").exists():          # written last, so the picture is whole
                 print(f"skip (exists): {key}_{tag}")
                 continue
-            download(key, period, tag, folder)
+            download(key, period, tag, folder, clear)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else None)
+    ap = argparse.ArgumentParser(description="Fetch the composites without an account.")
+    ap.add_argument("site", nargs="?", choices=list(SITES), help="Only this one.")
+    ap.add_argument("--clear", action="store_true", help="Every scene of the season, without its cloudy pixels.")
+    args = ap.parse_args()
+    main(args.site, args.clear)

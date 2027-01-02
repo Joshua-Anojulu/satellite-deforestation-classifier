@@ -48,3 +48,12 @@ and the ResNet50 stays. EuroSAT doesn't decide.
 NDVI needs no model, so its F1 tells whether the new pictures are as good as the old ones. In
 the study its mean was 0.337. If it is far from that here, the two sets of pictures differ
 too much for the numbers on this page to be read next to those in the README.
+
+## Added after the first look at the pictures, before any score
+
+The rule of the study is a median over all scenes with at most 25% cloud. Where few scenes pass
+it, the clouds stay in the picture: at Tshopo the one of 2024 is the middle of two scenes, and
+most of it is cloud. So every classifier is scored on a second set as well: every scene of the
+season, with the cloudy pixels taken out by ESA's own map of each scene (`--clear`). The first set
+shows what the classifiers make of the pictures as the study made them. The second shows what
+they make of the forest.
