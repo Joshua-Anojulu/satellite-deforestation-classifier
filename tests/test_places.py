@@ -145,13 +145,13 @@ def test_any_box_becomes_a_picture_and_a_map(here, tmp_path, capsys):
     assert f"{len(shapes)} of " in said
     from PIL import Image
     with Image.open(tmp_path / "watch" / f"{key}.png") as image:
-        assert image.width == 3 * 900 + 40
+        assert image.width == 3 * 900 + 2 * 16
         pixels = np.asarray(image.convert("RGB")).astype(int)
     row = pixels[pixels.shape[0] // 2]
-    forest, bare, flagged = row[200], row[920 + 750], row[1840 + 750]
+    forest, bare, flagged = row[200], row[916 + 750], row[1832 + 750]
     assert np.abs(row[750] - forest).max() < 40                      # 2016: one forest from end to end
     assert bare.sum() > forest.sum() + 200                           # 2024: bare in the east
-    assert flagged[0] > flagged[1] and np.abs(row[1840 + 200] - row[920 + 200]).max() < 15
+    assert flagged[0] > flagged[1] and np.abs(row[1832 + 200] - row[916 + 200]).max() < 15
 
 
 def test_a_square_lies_where_it_says(here, tmp_path):
@@ -182,6 +182,15 @@ def test_the_layer_and_its_rivals_are_held_against_the_record(here, tmp_path, mo
     assert got["squares"] == grid_shape.prod()
     assert got["dinov2_small"]["f1"] > 0.85 and got["ndvi"]["f1"] > 0.85
     assert got["colours"]["true_positives"] == 0                                # this one was made to say the opposite
+    from PIL import Image
+    with Image.open(tmp_path / "places" / "here.jpg") as image:                 # 2016, 2024 / the layer, the record
+        assert image.width == 2 * 560 + 16
+        pixels = np.asarray(image.convert("RGB")).astype(int)
+    half = (pixels.shape[0] - 16) // 2
+    for left in (0, 576):
+        for x, tinted in ((130, False), (460, True)):
+            plain, shown = pixels[half // 2, 576 + x], pixels[half + 16 + half // 2, left + x]
+            assert ((shown - plain)[0] - (shown - plain)[1] > 15) == tinted
 
 
 def test_a_place_with_a_hole_in_its_picture_gets_no_try(here, tmp_path, monkeypatch, capsys):

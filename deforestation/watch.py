@@ -29,6 +29,7 @@ from deforestation.sites import SITES
 from deforestation.validate_gfw import score
 
 BEST = "dinov2_small"
+TINT, RIM = (238, 60, 130), 8              # the colour of what is flagged, and how many pixels of its edge are solid
 
 
 def fetch(key):
@@ -70,30 +71,28 @@ def outline(key, flags, place):
     return {"type": "FeatureCollection", "features": shapes}
 
 
-def paint(key, cells, width=900):
-    """Both pictures side by side in true colours, the flagged part of the second one under a tint."""
+def paint(key, *flagged, width=900, across=3, gap=16):
+    """Both pictures in true colours, and after them the second one again for every map of flagged cells, tinted there."""
     from PIL import Image
     bands = []
     for year in (2016, 2024):
         with rasterio.open(SITES_DIR / f"{key}_{year}.tif") as scene:
             bands.append(scene.read([1, 2, 3]).astype(np.float32))
     low, high = (np.percentile(np.stack(bands), share, axis=(0, 2, 3))[:, None, None] for share in (1, 99))
-    first, second = ((255 * np.clip((b - low) / (high - low), 0, 1) ** 0.8).astype(np.uint8).transpose(1, 2, 0) for b in bands)
-    mask = np.zeros(second.shape[:2], bool)
-    fine = cells.repeat(STRIDE, 0).repeat(STRIDE, 1)[:mask.shape[0], :mask.shape[1]]
-    mask[:fine.shape[0], :fine.shape[1]] = fine
-    inside = mask.copy()
-    for axis in (0, 1):                              # only the rim gets the full colour
-        for step in (-8, 8):
-            inside &= np.roll(mask, step, axis)
-    shown = second.astype(np.float32)
-    shown[mask] = 0.75 * shown[mask] + 0.25 * np.array([238, 60, 130])
-    shown[mask & ~inside] = (238, 60, 130)
-    size = width, round(width * mask.shape[0] / mask.shape[1])
-    sides = [Image.fromarray(a.astype(np.uint8)).resize(size, Image.LANCZOS) for a in (first, second, shown)]
-    out = Image.new("RGB", (3 * width + 40, size[1]), "white")
+    sides = [(255 * np.clip((b - low) / (high - low), 0, 1) ** 0.8).transpose(1, 2, 0) for b in bands]
+    for cells in flagged:
+        mask = np.zeros(sides[1].shape[:2], bool)
+        fine = cells.repeat(STRIDE, 0).repeat(STRIDE, 1)
+        mask[:fine.shape[0], :fine.shape[1]] = fine
+        inside = np.logical_and.reduce([np.roll(mask, step, axis) for axis in (0, 1) for step in (-RIM, RIM)])
+        shown = np.where(mask[..., None], 0.75 * sides[1] + 0.25 * np.array(TINT), sides[1])
+        shown[mask & ~inside] = TINT
+        sides.append(shown)
+    height = round(width * sides[0].shape[0] / sides[0].shape[1])
+    down = -(-len(sides) // across)
+    out = Image.new("RGB", (across * (width + gap) - gap, down * (height + gap) - gap), "white")
     for n, side in enumerate(sides):
-        out.paste(side, (n * (width + 20), 0))
+        out.paste(Image.fromarray(side.astype(np.uint8)).resize((width, height), Image.LANCZOS), (n % across * (width + gap), n // across * (height + gap)))
     return out
 
 
@@ -130,6 +129,7 @@ def try_places(names):
         flags["ndvi"] = np.load(work / f"{key}_ndvi.npz")["change"][place[:, 0], place[:, 1]], place
         lost = learn_change.record(key, work, place)
         results[key] = {"squares": len(lost), **{name: score(said, lost, 2016, 2024, HEADLINE) for name, (said, _) in flags.items()}}
+        paint(key, union(flags[BEST][0], place), union(lost, place), width=560, across=2).save(work / f"{key}.jpg", quality=88)
         print("PLACE", key, json.dumps(results[key]), flush=True)
     return results
 
