@@ -1,0 +1,184 @@
+"""The composites that are worked out here instead of asked for, with an archive made up for the purpose."""
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+import rasterio
+from rasterio.transform import from_origin
+
+from deforestation import download_open as archive
+from deforestation.run_all_sites import STRIDE
+from deforestation.patchify import PATCH
+from deforestation.sites import SITES
+
+LEFT, TOP, ZONE = 300_000, 8_900_000, 32720
+
+
+def scene(day="2016-07-01", tile="20LMP", cloud=10.0, version="02.12", zone=ZONE, clock="14:07:11", **assets):
+    return {"id": f"{day} {tile} {version}", "assets": {band: {"href": path} for band, path in assets.items()},
+            "properties": {"datetime": f"{day}T{clock}.024000Z", "s2:mgrs_tile": tile, "eo:cloud_cover": cloud,
+                           "s2:processing_baseline": version, "proj:epsg": zone}}
+
+
+def write(path, pixels, left=LEFT, top=TOP, size=10, zone=ZONE):
+    pixels = np.asarray(pixels, dtype=np.uint16)
+    with rasterio.open(path, "w", driver="GTiff", width=pixels.shape[1], height=pixels.shape[0], count=1, dtype="uint16",
+                       crs=f"EPSG:{zone}", transform=from_origin(left, top, size, size)) as out:
+        out.write(pixels, 1)
+    return str(path)
+
+
+def squares(pixels):
+    return len(range(0, pixels - PATCH + 1, STRIDE))
+
+
+def test_the_grid_has_as_many_squares_as_the_record_of_the_study_says():
+    record = " ".join((Path(__file__).resolve().parents[1] / "paper" / "results_summary.md").read_text("utf-8").split())
+    assert "(6,300 cells vs 1,596; same footprint, 2x grid resolution)" in record
+    epsg, left, top, width, height = archive.grid(SITES["rondonia"]["bbox"])
+    assert epsg == 32720
+    assert squares(width) * squares(height) == 6300
+    assert (width // PATCH) * (height // PATCH) == 1596
+
+
+@pytest.mark.parametrize("key", SITES)
+def test_the_grid_lies_on_the_lattice_and_holds_the_whole_box(key):
+    epsg, left, top, width, height = archive.grid(SITES[key]["bbox"])
+    assert left % 10 == top % 10 == 0
+    from rasterio.warp import transform
+    box = SITES[key]["bbox"]
+    corners = [(box[x], box[y]) for x in ("west", "east") for y in ("south", "north")]
+    xs, ys = transform("EPSG:4326", f"EPSG:{epsg}", *zip(*corners))
+    assert left <= min(xs) and max(xs) <= left + 10 * width
+    assert top - 10 * height <= min(ys) and max(ys) <= top
+    assert (epsg > 32700) == (box["north"] <= 0)
+
+
+def test_only_clear_scenes_in_the_zone_of_the_box_are_used():
+    found = [scene(cloud=25.0), scene("2016-07-11", cloud=25.1), scene("2016-07-21", zone=32719)]
+    assert list(archive.choose(found, ZONE, 25)) == ["2016-07-01"]
+
+
+def test_a_photograph_that_the_archive_holds_twice_counts_once_in_its_newest_version():
+    old, new = scene(version="02.12"), scene(version="05.00")
+    for order in ([old, new], [new, old]):
+        assert archive.choose(order, ZONE, 25) == {"2016-07-01": [new]}
+
+
+def test_what_was_photographed_on_one_day_is_one_picture():
+    north, south, later = scene(tile="20LMQ"), scene(tile="20LMP"), scene("2016-07-11")
+    assert archive.choose([later, north, south], ZONE, 25) == {"2016-07-01": [south, north], "2016-07-11": [later]}
+
+
+@pytest.mark.parametrize("version, has", [("02.12", False), ("03.01", False), ("04.00", True), ("05.11", True), ("10.00", True)])
+def test_the_thousand_is_in_every_version_since_the_fourth(version, has):
+    assert archive.shifted(scene(version=version)) is has
+
+
+def test_one_day_takes_the_shift_off_and_keeps_nothing_apart_from_dark():
+    first = np.array([[0, 1500, 900]], dtype=np.uint16)        # nothing, a pixel, one that is darker than the shift
+    second = np.array([[1200, 9999, 0]], dtype=np.uint16)
+    assert archive.one_day([first, second], [True, True]).tolist() == [[200, 500, 1]]
+    assert archive.one_day([first, second], [False, True]).tolist() == [[200, 1500, 900]]
+    assert np.isnan(archive.one_day([first], [True])).tolist() == [[True, False, False]]
+
+
+def test_the_median_is_over_the_days_that_saw_the_pixel():
+    nothing = np.nan
+    days = [np.array([[1, 10, nothing]], np.float32), np.array([[3, nothing, nothing]], np.float32), np.array([[8, 20, nothing]], np.float32)]
+    assert archive.median(days).tolist() == [[3, 15, 0]]
+
+
+def test_the_strips_of_the_median_don_t_show():
+    days = list(np.random.default_rng(0).uniform(1, 9, size=(5, 200, 7)).astype(np.float32))
+    assert np.array_equal(archive.median(days), np.median(np.stack(days), axis=0))
+
+
+def test_a_scene_is_read_onto_the_grid_wherever_it_lies(tmp_path):
+    pixels = np.arange(1, 31).reshape(5, 6)
+    path = write(tmp_path / "scene.tif", pixels)
+    whole = archive.read(path, ZONE, LEFT, TOP, 6, 5)
+    assert whole.tolist() == pixels.tolist()
+    inside = archive.read(path, ZONE, LEFT + 20, TOP - 10, 2, 3)
+    assert inside.tolist() == pixels[1:4, 2:4].tolist()
+    beyond = archive.read(path, ZONE, LEFT - 20, TOP + 10, 4, 3)           # two columns and one row before the scene begins
+    assert beyond.tolist() == [[0, 0, 0, 0], [0, 0, 1, 2], [0, 0, 7, 8]]
+    assert not archive.read(path, ZONE, LEFT + 900, TOP, 4, 3).any()       # next to the scene
+
+
+def test_a_scene_between_the_pixels_of_the_grid_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="between the pixels"):
+        archive.read(write(tmp_path / "a.tif", np.ones((4, 4)), left=LEFT + 5), ZONE, LEFT, TOP, 2, 2)
+    with pytest.raises(ValueError, match="lattice"):
+        archive.read(write(tmp_path / "b.tif", np.ones((4, 4)), size=20), ZONE, LEFT, TOP, 2, 2)
+    with pytest.raises(ValueError, match="lattice"):
+        archive.read(write(tmp_path / "c.tif", np.ones((4, 4)), zone=32719), ZONE, LEFT, TOP, 2, 2)
+
+
+class Answer:
+    def __init__(self, content):
+        self.content = content
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.content
+
+
+def test_the_search_turns_every_page(monkeypatch):
+    asked = []
+
+    def post(url, json, timeout):
+        asked.append(json)
+        if "token" in json:
+            return Answer({"features": ["c"], "links": [{"rel": "previous", "href": url}]})
+        return Answer({"features": ["a", "b"], "links": [{"rel": "next", "href": url, "body": {**json, "token": "page 2"}}]})
+    monkeypatch.setattr(archive.requests, "post", post)
+    assert archive.search(SITES["rondonia"]["bbox"], ("2016-06-01", "2016-09-30")) == ["a", "b", "c"]
+    assert asked[0]["bbox"] == [-63.10, -10.00, -62.85, -9.78]
+    assert asked[0]["datetime"] == "2016-06-01T00:00:00Z/2016-09-30T23:59:59Z"
+    assert len(asked) == 2
+
+
+def test_a_site_comes_out_as_the_median_in_red_green_blue_and_near_infrared(tmp_path, monkeypatch):
+    """Three days, the last one in the newer processing. Every band has its own brightness, so none can be mistaken."""
+    found = []
+    for day, version, more in (("2024-07-01", "03.01", 0), ("2024-07-11", "03.01", 40), ("2024-07-21", "05.11", 1010)):
+        bands = {band: write(tmp_path / f"{day}{band}.tif", np.full((70, 9), value + more))
+                 for band, value in (("B04", 400), ("B03", 300), ("B02", 200), ("B08", 800))}
+        found.append(scene(day, version=version, **bands))
+    monkeypatch.setattr(archive, "grid", lambda box: (ZONE, LEFT, TOP, 9, 70))
+    monkeypatch.setattr(archive, "search", lambda box, period: found + [scene("2024-08-01", cloud=80)])
+    monkeypatch.setattr(archive.requests, "get", lambda url, timeout: Answer({"token": "a=b"}))
+    given = []
+    straight = archive.read
+    monkeypatch.setattr(archive, "read", lambda href, *where: given.append(href) or straight(href.removesuffix("?a=b"), *where))
+    archive.download("rondonia", ("2024-06-01", "2024-09-30"), "2024", tmp_path)
+
+    with rasterio.open(tmp_path / "rondonia_2024.tif") as out:
+        assert out.descriptions == ("B04", "B03", "B02", "B08")
+        assert [int(v) for v in out.read()[:, 69, 8]] == [410, 310, 210, 810]        # the middle one is the last day, 10 brighter
+        assert (out.crs.to_epsg(), out.transform.c, out.transform.f, out.res) == (ZONE, LEFT, TOP, (10, 10))
+    assert len(given) == 12 and all(href.endswith("?a=b") for href in given)
+    record = json.loads((tmp_path / "rondonia_2024.json").read_text())
+    assert list(record["days"]) == ["2024-07-01", "2024-07-11", "2024-07-21"]
+    assert record["scenes_in_the_period"] == 4
+    assert record["days"]["2024-07-21"] == {"share_of_the_box": 1.0, "scenes": [
+        {"id": "2024-07-21 20LMP 05.11", "cloud": 10.0, "processing": "05.11"}]}
+
+
+def test_it_says_so_when_every_scene_is_too_cloudy(tmp_path, monkeypatch):
+    monkeypatch.setattr(archive, "search", lambda box, period: [scene(cloud=70)])
+    with pytest.raises(RuntimeError, match="no scene with at most 25% cloud"):
+        archive.download("rondonia", ("2016-06-01", "2016-09-30"), "2016", tmp_path)
+
+
+def test_both_years_are_asked_for_as_in_the_study_and_only_once(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(archive, "OUT_DIR", str(tmp_path))
+    monkeypatch.setattr(archive, "download", lambda key, period, tag, folder: asked.append((key, period, tag)))
+    (tmp_path / "tshopo_drc_2016.json").touch()
+    archive.main("tshopo_drc")
+    assert asked == [("tshopo_drc", ("2024-06-01", "2024-09-30"), "2024")]

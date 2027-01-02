@@ -22,7 +22,7 @@ from sklearn.metrics import classification_report, confusion_matrix
 import config
 from src.data import build_dataloaders
 from src.model import build_model
-from src.utils import get_device, set_seed
+from src.utils import get_device, half_precision, set_seed
 
 
 def collect_predictions(model, loader, device):
@@ -31,7 +31,7 @@ def collect_predictions(model, loader, device):
     with torch.no_grad():
         for images, labels in loader:
             images = images.to(device, non_blocking=True)
-            with torch.autocast(device_type=device.type, enabled=(device.type == "cuda")):
+            with half_precision(device):
                 outputs = model(images)
             _, predicted = torch.max(outputs, 1)
             all_preds.extend(predicted.cpu().numpy())

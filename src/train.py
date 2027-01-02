@@ -13,7 +13,9 @@ Improvements over the source guide:
 
 Run from the project root:
     python -m src.train
+    python -m src.train --seed 43     # other luck (first weights, order, flips) on the same split
 """
+import argparse
 import json
 import time
 
@@ -24,7 +26,7 @@ import torch.optim as optim
 import config
 from src.data import build_dataloaders
 from src.model import build_model, unfreeze_all
-from src.utils import count_trainable_params, get_device, set_seed
+from src.utils import count_trainable_params, get_device, half_precision, set_seed
 
 
 def _run_epoch(model, loader, criterion, optimizer, device, scaler, train: bool):
@@ -37,7 +39,7 @@ def _run_epoch(model, loader, criterion, optimizer, device, scaler, train: bool)
         labels = labels.to(device, non_blocking=True)
 
         with torch.set_grad_enabled(train):
-            with torch.autocast(device_type=device.type, enabled=(device.type == "cuda")):
+            with half_precision(device):
                 outputs = model(images)
                 loss = criterion(outputs, labels)
 
@@ -86,15 +88,15 @@ def _train_phase(model, loaders, criterion, optimizer, device, scaler,
     return best_acc
 
 
-def main():
-    set_seed(config.SEED)
+def main(seed: int = config.SEED):
+    set_seed(seed)
     device = get_device()
-    print(f"Device: {device}")
+    print(f"Device: {device}, seed {seed}")
 
     train_loader, val_loader, test_loader = build_dataloaders()
     print(f"Batches - train: {len(train_loader)}, val: {len(val_loader)}, test: {len(test_loader)}")
 
-    model = build_model().to(device)
+    model = build_model().to(device, memory_format=torch.channels_last)
     criterion = nn.CrossEntropyLoss()
     scaler = torch.amp.GradScaler(enabled=(device.type == "cuda"))
     history, best_acc = [], 0.0
@@ -123,4 +125,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser(description="Train the ResNet50 of the study.")
+    ap.add_argument("--seed", type=int, default=config.SEED, help="The split stays the same whatever it is.")
+    main(ap.parse_args().seed)

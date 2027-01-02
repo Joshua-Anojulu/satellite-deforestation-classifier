@@ -24,6 +24,12 @@ from deforestation import classify_patches  # noqa: E402
 from deforestation.classify_patches import _adabn_adapt  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def full_precision(monkeypatch):
+    """Newer processors would use half of it, which is exact to three digits only."""
+    monkeypatch.setattr("src.utils.half_precision", lambda device: torch.autocast(device.type, enabled=False))
+
+
 def to_tensor(image):
     return torch.from_numpy(np.asarray(image, dtype=np.float32) / 255).permute(2, 0, 1)
 

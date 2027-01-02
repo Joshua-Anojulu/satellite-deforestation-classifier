@@ -3,6 +3,7 @@
 The rules take most of these as arguments, so their own tests can't tell whether the study ran them
 with the right ones. With other settings the numbers on the page would belong to another study.
 """
+import json
 import math
 import re
 import sys
@@ -61,13 +62,16 @@ def test_every_site_is_read_from_the_tile_that_covers_it():
     assert "Hansen GFC-2024-v1.12 `lossyear` raster" in words("paper/paper.md")
 
 
-def test_one_site_goes_through_the_study_step_by_step(tmp_path, monkeypatch):
-    """Every step with its files and its settings. Only the steps themselves are replaced."""
-    steps = []
+@pytest.mark.parametrize("backbone, place", [("resnet50", "."), ("dinov2_small", "dinov2_small")])
+def test_one_site_goes_through_the_study_step_by_step(tmp_path, monkeypatch, backbone, place):
+    """Every step with its files and its settings. Only the steps themselves are replaced.
+    Another backbone goes through the very same steps, in a folder of its own."""
+    steps, places = [], set()
 
     def note(name, answer=None):
         def step(*files, **settings):
             steps.append((name, *(Path(f).name if isinstance(f, str) else f for f in files), settings))
+            places.update(Path(f).parent for f in files if isinstance(f, str) and "GFC" not in f and "_20" not in f)
             return answer(settings) if answer else None
         return step
 
@@ -82,17 +86,18 @@ def test_one_site_goes_through_the_study_step_by_step(tmp_path, monkeypatch):
     monkeypatch.setattr(run_all_sites.ndvi_baseline, "baseline", note("ndvi"))
     monkeypatch.setattr(run_all_sites, "build_reference", note("reference", lambda how: f"reference at {how['min_loss_frac']}"))
     monkeypatch.setattr(run_all_sites, "align_and_score", note("score", lambda how: ({"f1": 0.0}, nothing, nothing)))
-    run_all_sites.run_site("rondonia")
+    (tmp_path / place).mkdir(exist_ok=True)
+    result = run_all_sites.run_site("rondonia", backbone=backbone)
 
-    tile = Path(gfc_url("rondonia")).name
+    tile, model = Path(gfc_url("rondonia")).name, {"backbone": backbone}
     want = [
         ("patchify", "rondonia_2016.tif", "rondonia_pA.npz", {"stride": 32}),
         ("patchify", "rondonia_2024.tif", "rondonia_pB.npz", {"stride": 32}),
-        ("classify", "rondonia_pA.npz", "rondonia_gA.npz", {}),
-        ("classify", "rondonia_pB.npz", "rondonia_gB.npz", {}),
+        ("classify", "rondonia_pA.npz", "rondonia_gA.npz", model),
+        ("classify", "rondonia_pB.npz", "rondonia_gB.npz", model),
         ("detect", "rondonia_gA.npz", "rondonia_gB.npz", "rondonia_cnn", {}),
-        ("classify", "rondonia_pA.npz", "rondonia_gA_bn.npz", {"adabn": True}),
-        ("classify", "rondonia_pB.npz", "rondonia_gB_bn.npz", {"adabn": True}),
+        ("classify", "rondonia_pA.npz", "rondonia_gA_bn.npz", {"adabn": True, **model}),
+        ("classify", "rondonia_pB.npz", "rondonia_gB_bn.npz", {"adabn": True, **model}),
         ("detect", "rondonia_gA_bn.npz", "rondonia_gB_bn.npz", "rondonia_adabn", {}),
         ("ndvi", "rondonia_2016.tif", "rondonia_2024.tif", "rondonia_ndvi_mask.npz", {}),
         ("reference", "rondonia_cnn_mask.npz", tile, 2016, 2024, {"min_loss_frac": 0.25}),
@@ -103,6 +108,8 @@ def test_one_site_goes_through_the_study_step_by_step(tmp_path, monkeypatch):
                   {"min_loss_frac": share, "return_masks": True, "ref": f"reference at {share}", "verbose": False})
                  for share in (0.25, 0.5)]
     assert steps == want
+    assert places == {tmp_path / place}
+    assert json.loads((tmp_path / place / "rondonia_result.json").read_text()) == json.loads(json.dumps(result))
 
 
 def test_the_interval_of_a_site_is_the_one_over_blocks(monkeypatch):

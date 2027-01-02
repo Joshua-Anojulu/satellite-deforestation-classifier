@@ -2,6 +2,7 @@
 #   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 torch
 torchvision
+timm             # only for the frozen backbones of src/backbones.py
 
 # Evaluation, plotting, data handling
 scikit-learn
@@ -15,6 +16,7 @@ tqdm
 # Deforestation pipeline (geospatial Sentinel-2 handling + Copernicus download)
 rasterio
 openeo           # Sentinel-2 L2A retrieval from the Copernicus Data Space Ecosystem
+requests         # the same pictures from the Planetary Computer, without an account
 pillow
 
 # Plan A: OSM normalisation (forecast/osm_*.py)

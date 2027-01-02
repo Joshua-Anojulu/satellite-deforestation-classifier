@@ -1,6 +1,7 @@
 """
 Classify every patch from patchify.py with the EuroSAT-trained model and build
-a land-cover grid.
+a land-cover grid. The model is the ResNet50 of the study unless another backbone is
+named (src/backbones.py).
 
 Output .npz contains:
   label_grid : (n_rows, n_cols) int  predicted class index per cell (-1 = empty)
@@ -34,35 +35,34 @@ def _adabn_adapt(model, patches, eval_transform, device, batch_size):
     """
     import torch
 
+    from src.utils import half_precision
+
     for m in model.modules():
-        if isinstance(m, torch.nn.BatchNorm2d):
+        if isinstance(m, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d)):
             m.reset_running_stats()
             m.momentum = None            # cumulative moving average -> exact stats
     model.train()
     with torch.no_grad():
         for start in range(0, len(patches), batch_size):
             chunk = patches[start:start + batch_size]
+            if len(chunk) == 1 and start:      # one square alone has no spread
+                continue
             tensors = torch.stack([eval_transform(Image.fromarray(p)) for p in chunk]).to(device)
-            with torch.autocast(device_type=device.type, enabled=(device.type == "cuda")):
+            with half_precision(device):
                 model(tensors)
     model.eval()
 
 
-def classify(patches_npz: str, out_npz: str, batch_size: int = 128, adabn: bool = False) -> None:
+def classify(patches_npz: str, out_npz: str, batch_size: int = 128, adabn: bool = False,
+             backbone: str = "resnet50") -> None:
     import torch
 
-    from src.model import build_model
+    from src.backbones import load
     from src.data import build_transforms
-    from src.utils import get_device
+    from src.utils import get_device, half_precision
 
     device = get_device()
-    if not config.BEST_CKPT.exists():
-        raise FileNotFoundError(f"No checkpoint at {config.BEST_CKPT}. Train the classifier first.")
-
-    model = build_model().to(device)
-    ckpt = torch.load(config.BEST_CKPT, map_location=device)
-    model.load_state_dict(ckpt["model_state"])
-    model.eval()
+    model = load(backbone, device)
 
     _, eval_transform = build_transforms()  # same preprocessing as training/eval
 
@@ -81,7 +81,7 @@ def classify(patches_npz: str, out_npz: str, batch_size: int = 128, adabn: bool 
         for start in range(0, len(patches), batch_size):
             chunk = patches[start:start + batch_size]
             tensors = torch.stack([eval_transform(Image.fromarray(p)) for p in chunk]).to(device)
-            with torch.autocast(device_type=device.type, enabled=(device.type == "cuda")):
+            with half_precision(device):
                 logits = model(tensors)
             probs = torch.softmax(logits.float(), dim=1)
             conf, pred = probs.max(dim=1)
@@ -113,5 +113,6 @@ if __name__ == "__main__":
     ap.add_argument("--batch-size", type=int, default=128)
     ap.add_argument("--adabn", action="store_true",
                     help="Adapt BatchNorm stats to the target scene (domain adaptation).")
+    ap.add_argument("--backbone", default="resnet50", help="resnet50, or one of src/backbones.py.")
     args = ap.parse_args()
-    classify(args.patches_npz, args.out, args.batch_size, adabn=args.adabn)
+    classify(args.patches_npz, args.out, args.batch_size, adabn=args.adabn, backbone=args.backbone)

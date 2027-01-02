@@ -26,5 +26,13 @@ def get_device() -> torch.device:
     return torch.device("cpu")
 
 
+def half_precision(device: torch.device):
+    """Mixed precision wherever the hardware has it: on a CUDA card, and on a processor with
+    instructions for bfloat16, where a ResNet50 then classifies about twice as fast."""
+    able = getattr(torch.cpu, "get_capabilities", dict)()
+    on_cpu = any(able.get(name) for name in ("avx512_bf16", "amx_bf16", "arm_bf16", "bf16"))
+    return torch.autocast(device_type=device.type, enabled=device.type == "cuda" or (device.type == "cpu" and on_cpu))
+
+
 def count_trainable_params(model: torch.nn.Module) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
