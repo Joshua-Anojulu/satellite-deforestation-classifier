@@ -183,7 +183,11 @@ def test_every_map_gets_its_own_panel_in_the_order_given(here):
     watch.fetch("here")
     west, east = np.zeros((2, 14, 17), bool)
     west[4:8, 2:6] = east[4:8, 10:14] = True
-    pixels = np.asarray(watch.paint("here", west, east, width=560, across=2)).astype(int)
+    pixels = np.asarray(watch.paint("here", {"west": west, "east": east}, width=560, across=2)).astype(int)
+    for top in (0, (pixels.shape[0] - 16) // 2 + 16):                                # and its name in the corner
+        for left in (0, 576):
+            corner = pixels[top:top + 40, left:left + 60]
+            assert (corner.min(axis=2) > 250).any() and (corner.max(axis=2) < 5).any()
     half, scale = (pixels.shape[0] - 16) // 2, 560 / grid(BOX)[3]
     for left, c in ((0, 2), (576, 10)):
         top = half + 16
@@ -219,12 +223,13 @@ def test_the_layer_and_its_rivals_are_held_against_the_record(here, tmp_path, mo
         return np.tile(np.arange(across) >= across // 2 + 1, (rows, 1))
     monkeypatch.setattr(learn_change, "build_reference", record)
     straight, maps = watch.paint, []
-    monkeypatch.setattr(watch, "paint", lambda key, *flagged, **how: maps.extend(flagged) or straight(key, *flagged, **how))
+    monkeypatch.setattr(watch, "paint", lambda key, flagged, **how: maps.append(flagged) or straight(key, flagged, **how))
     got = watch.try_places(["here"])["here"]
     grid_shape = np.load(tmp_path / "places" / "here_2024.npz")["grid_shape"]
     assert got["squares"] == grid_shape.prod()
     assert got["dinov2_small"]["f1"] > 0.75 and got["ndvi"]["f1"] > 0.75
-    flagged, lost = maps
+    flagged, lost = maps[0].values()
+    assert list(maps[0]) == ["marked", "lost in the record"]
     assert lost.sum() < flagged.sum() and lost.any(0).argmax() == grid_shape[1] // 2 + 1
     assert got["colours"]["true_positives"] == 0                                # this one was made to say the opposite
     assert got["ndvi, as in the study"] == got["ndvi"]                          # here both kinds look the same

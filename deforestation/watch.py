@@ -72,16 +72,17 @@ def outline(key, flags, place):
     return {"type": "FeatureCollection", "features": shapes}
 
 
-def paint(key, *flagged, width=900, across=3, gap=16):
-    """Both pictures in true colours, and after them the second one again for every map of flagged cells, tinted there."""
-    from PIL import Image
+def paint(key, flagged, width=900, across=3, gap=16):
+    """Both pictures in true colours, and after them the second one again for every map of flagged cells, tinted there.
+    `flagged`: {what to write on the panel: the map}."""
+    from PIL import Image, ImageDraw, ImageFont
     bands = []
     for year in (2016, 2024):
         with rasterio.open(SITES_DIR / f"{key}_{year}.tif") as scene:
             bands.append(scene.read([1, 2, 3]).astype(np.float32))
     low, high = (np.percentile(np.stack(bands), share, axis=(0, 2, 3))[:, None, None] for share in (1, 99))
     sides = [(255 * np.clip((b - low) / (high - low), 0, 1) ** 0.8).transpose(1, 2, 0) for b in bands]
-    for cells in flagged:
+    for cells in flagged.values():
         mask = np.zeros(sides[1].shape[:2], bool)
         fine = cells.repeat(STRIDE, 0).repeat(STRIDE, 1)
         mask[:fine.shape[0], :fine.shape[1]] = fine
@@ -92,8 +93,11 @@ def paint(key, *flagged, width=900, across=3, gap=16):
     height = round(width * sides[0].shape[0] / sides[0].shape[1])
     down = -(-len(sides) // across)
     out = Image.new("RGB", (across * (width + gap) - gap, down * (height + gap) - gap), "white")
-    for n, side in enumerate(sides):
-        out.paste(Image.fromarray(side.astype(np.uint8)).resize((width, height), Image.LANCZOS), (n % across * (width + gap), n // across * (height + gap)))
+    pen, letters = ImageDraw.Draw(out), ImageFont.load_default(size=width / 28)
+    for n, (side, label) in enumerate(zip(sides, ("2016", "2024", *flagged))):
+        x, y = n % across * (width + gap), n // across * (height + gap)
+        out.paste(Image.fromarray(side.astype(np.uint8)).resize((width, height), Image.LANCZOS), (x, y))
+        pen.text((x + width / 50, y + width / 60), label, "white", letters, stroke_width=round(width / 250), stroke_fill="black")
     return out
 
 
@@ -118,7 +122,7 @@ def look_at(box):
     flags, place = ask(key, BEST, work)
     cells = union(flags, place)
     (work / f"{key}.geojson").write_text(json.dumps(outline(key, flags, place)))
-    paint(key, cells).save(work / f"{key}.png")
+    paint(key, {"marked": cells}).save(work / f"{key}.png")
     area = (STRIDE * METRES / 1000) ** 2
     print(f"{flags.sum()} of {len(flags)} squares are flagged, {cells.sum() * area:.0f} of {cells.size * area:.0f} square kilometres")
     print(f"picture and map: {work / key}.png and .geojson")
@@ -153,7 +157,8 @@ def try_places(names):
             print(no)
         lost = learn_change.record(key, work, place)
         results[key] = {"squares": len(lost), **{name: score(said, lost, 2016, 2024, HEADLINE) for name, said in flags.items()}}
-        paint(key, union(flags[BEST], place), union(lost, place), width=560, across=2).save(work / f"{key}.jpg", quality=88)
+        maps = {"marked": union(flags[BEST], place), "lost in the record": union(lost, place)}
+        paint(key, maps, width=560, across=2).save(work / f"{key}.jpg", quality=88)
         (work / f"{key}_result.json").write_text(json.dumps(results[key], indent=1) + "\n")
         print("PLACE", key, json.dumps(results[key]), flush=True)
     return results
