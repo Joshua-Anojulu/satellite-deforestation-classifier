@@ -58,7 +58,7 @@ Paraguay, Indonesia and the Congo Basin.
 
 The classifier scores **98.3% on EuroSAT**, the European benchmark it was trained on. In
 the real forests its score against the public record is **F1 0.17** on average. At three of the
-eight sites it finds nothing usable at all. NDVI scores **0.34** on the same squares.
+eight sites the classifier finds nothing usable at all. NDVI scores **0.34** on the same squares.
 
 ![Dot plot of F1 against Global Forest Watch at eight deforestation frontiers. Three dots per site: ResNet50 with no adaptation, ResNet50 with AdaBN, and an NDVI difference. The plain ResNet50 sits at 0.00 at Tshopo, Mai-Ndombe and Gran Chaco. At São Félix its dot is hidden behind the one with AdaBN. Across the eight sites the means are 0.17 for the plain ResNet50, 0.25 with AdaBN and 0.34 for NDVI.](docs/transfer-gap.png)
 

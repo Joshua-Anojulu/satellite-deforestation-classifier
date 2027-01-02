@@ -114,6 +114,15 @@ def test_a_place_next_to_a_site_of_the_study_is_thrown_back(monkeypatch):
     assert SITES["kalimantan"]["bbox"] in places.STUDY
 
 
+@pytest.fixture(autouse=True)
+def the_sites_stay_as_they_are():
+    """A box that somebody asks for joins the sites of the study for as long as the command runs."""
+    before = dict(SITES)
+    yield
+    SITES.clear()
+    SITES.update(before)
+
+
 @pytest.fixture()
 def here(tmp_path, monkeypatch):
     """A place whose eastern half turned from green to bare, and a layer that looks at the near infrared."""
