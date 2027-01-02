@@ -59,7 +59,13 @@ def squares(box):
 def share_lost(box):
     """The share of the box's squares that the record has as lost. 0 where so few pixels are that it can't be enough."""
     path = GFC_BASE.format(tile=tile(box))
-    with rasterio.open(path) as loss:
+    try:
+        loss = rasterio.open(path)
+    except rasterio.errors.RasterioIOError as no:
+        if "404" in str(no):                         # the open sea has no tile
+            return 0.0
+        raise
+    with loss:
         window = from_bounds(box["west"], box["south"], box["east"], box["north"], loss.transform)
         years = loss.read(1, window=window)
     if ((years > 16) & (years <= 24)).mean() < LEAST * HEADLINE / 4:       # a wide margin, and it saves most of the time

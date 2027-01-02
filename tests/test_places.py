@@ -1,0 +1,205 @@
+"""The lot that draws places for the third test of docs/backbones.md, and the command that looks at any place."""
+import itertools
+import json
+
+import numpy as np
+import pytest
+import rasterio
+from rasterio.transform import from_origin
+
+from deforestation import learn_change, patchify, places, watch
+from deforestation.download_open import grid
+from deforestation.run_all_sites import STRIDE
+from deforestation.sites import SITES
+from deforestation.validate_gfw import build_reference
+
+BOX = {"west": -60.06, "south": -10.05, "east": -60.01, "north": -10.01}
+
+
+def scene(path, box, bands):
+    """A picture of the box, as download_open.py writes it. `bands`: a function of (band, height, width)."""
+    epsg, left, top, width, height = grid(box)
+    with rasterio.open(path, "w", driver="GTiff", width=width, height=height, count=4, dtype="float32", crs=f"EPSG:{epsg}",
+                       transform=from_origin(left, top, 10, 10)) as out:
+        for band in range(4):
+            out.write(bands(band, height, width).astype("float32"), band + 1)
+
+
+def test_the_tile_of_the_record_is_the_one_the_study_read():
+    for key, site in SITES.items():
+        assert places.tile(site["bbox"]) == site["gfc_tile"], key
+    for crossing in ({**BOX, "west": -60.06, "east": -59.9}, {**BOX, "south": -10.05, "north": -9.9}):
+        with pytest.raises(ValueError, match="two tiles"):
+            places.tile(crossing)
+
+
+def test_the_grid_without_a_picture_is_the_grid_of_the_picture(tmp_path):
+    scene(tmp_path / "a.tif", BOX, lambda band, h, w: np.random.default_rng(band).uniform(1, 9, (h, w)))
+    patchify.patchify(str(tmp_path / "a.tif"), str(tmp_path / "a.npz"), stride=STRIDE)
+    with_picture, without = np.load(tmp_path / "a.npz"), np.load(places.squares(BOX))
+    for name in ("grid_rc", "grid_shape"):
+        assert with_picture[name].tolist() == without[name].tolist()
+    assert np.allclose(with_picture["geo_bounds"], without["geo_bounds"])
+    assert str(with_picture["crs"]) == str(without["crs"])
+
+
+def write_record(path, years):
+    """A tile of the record that begins at 60 W, 10 S, with the given years of loss in its corner."""
+    full = np.zeros((400, 400), np.uint8)
+    full[:years.shape[0], :years.shape[1]] = years
+    with rasterio.open(path, "w", driver="GTiff", width=400, height=400, count=1, dtype="uint8", crs="EPSG:4326",
+                       transform=from_origin(-60.1, -10.0, 0.00025, 0.00025)) as out:
+        out.write(full, 1)
+
+
+def test_the_share_of_squares_that_the_record_has_as_lost(tmp_path, monkeypatch):
+    monkeypatch.setattr(places, "GFC_BASE", str(tmp_path / "{tile}.tif"))
+    years = np.zeros((400, 400), np.uint8)
+    years[:, 200:] = 20                                              # the eastern part, in 2020
+    write_record(tmp_path / "10S_070W.tif", years)
+    want = build_reference(places.squares(BOX), str(tmp_path / "10S_070W.tif"), 2016, 2024, min_loss_frac=0.25).mean()
+    assert places.share_lost(BOX) == pytest.approx(want)
+    assert 0.5 < want < 0.95
+    for year in (16, 25):                                            # before 2017 and after 2024 don't count
+        write_record(tmp_path / "10S_070W.tif", np.where(years > 0, year, 0).astype(np.uint8))
+        assert places.share_lost(BOX) == 0
+    asked = []
+    monkeypatch.setattr(places, "build_reference", lambda *a, **k: asked.append(1) or np.array([1.0]))
+    years[:] = 0
+    years[:3, :] = 20
+    write_record(tmp_path / "10S_070W.tif", years)
+    assert places.share_lost(BOX) == 0 and not asked                 # so little is lost that no one has to count squares
+
+
+def test_the_open_sea_has_no_tile_and_any_other_trouble_is_trouble(monkeypatch):
+    def refuse(why):
+        def no(path):
+            raise rasterio.errors.RasterioIOError(why)
+        monkeypatch.setattr(places.rasterio, "open", no)
+    refuse("HTTP response code: 404")
+    assert places.share_lost(BOX) == 0
+    refuse("HTTP response code: 503")
+    with pytest.raises(rasterio.errors.RasterioIOError):
+        places.share_lost(BOX)
+
+
+def test_the_lot_is_the_same_every_time_and_keeps_its_rules(monkeypatch):
+    monkeypatch.setattr(places, "share_lost", lambda box: 0.2 if int(100 * abs(box["west"])) % 5 == 0 else 0.0299)
+    first, again = (list(itertools.islice(places.draw(), 30)) for _ in range(2))
+    assert first == again != list(itertools.islice(places.draw(seed=1), 30))
+    numbers = [drawn for drawn, _, _ in first]
+    assert numbers == sorted(set(numbers)) and numbers[-1] > 60       # the numbers count those that were thrown back too
+    north, south = (site["bbox"][side] for site, side in ((SITES["tshopo_drc"], "north"), (SITES["gran_chaco_paraguay"], "south")))
+    for n, (_, box, share) in enumerate(first):
+        assert share >= 0.03
+        assert south <= box["south"] < box["north"] <= north and -180 <= box["west"] < box["east"] <= 180
+        assert (round(box["east"] - box["west"], 4), round(box["north"] - box["south"], 4)) == (0.25, 0.25)
+        assert not any(places.touches(box, other) for other in [*places.STUDY, *(b for _, b, _ in first[:n])])
+
+
+def test_a_place_next_to_a_site_of_the_study_is_thrown_back(monkeypatch):
+    site = SITES["rondonia"]["bbox"]
+    beside, beyond = ({**site, "west": site["west"] + d, "east": site["east"] + d} for d in (0.2, 0.3))
+    assert places.touches(beside, site) and not places.touches(beyond, site)
+    assert SITES["kalimantan"]["bbox"] in places.STUDY
+
+
+@pytest.fixture()
+def here(tmp_path, monkeypatch):
+    """A place whose eastern half turned from green to bare, and a layer that looks at the near infrared."""
+    monkeypatch.setitem(SITES, "here", {"bbox": BOX, "gfc_tile": "10S_070W", "biome": "made up"})
+    for module in (watch, learn_change):
+        monkeypatch.setattr(module, "SITES_DIR", tmp_path / "sites")
+        monkeypatch.setattr(module, "folder", lambda name: tmp_path / name)
+    monkeypatch.setattr(learn_change, "KEPT", tmp_path / "layers")
+    weight = np.zeros(16)
+    weight[3], weight[11] = 0.01, -0.01                              # the mean of the fourth band in 2016 and in 2024
+    learn_change.write(tmp_path / "layers" / "dinov2_small.json", "colours", learn_change.Layer(weight, -10, False), 0.5, {})
+    learn_change.write(tmp_path / "layers" / "colours.json", "colours", learn_change.Layer(-weight, 0, False), 0.5, {})
+    fetched = []
+
+    def download(key, period, tag, where, kind):
+        fetched.append((key, period, tag, kind))
+
+        def bands(band, h, w):
+            out = np.full((h, w), [400, 600, 300, 3000][band], dtype=float) + np.random.default_rng(band).uniform(0, 50, (h, w))
+            if tag == "2024":
+                out[:, w // 2:] = [2000, 1500, 1200, 1000][band]
+            return out
+        scene(where / f"{key}_{tag}.tif", SITES[key]["bbox"], bands)
+        (where / f"{key}_{tag}.json").write_text("{}")
+    monkeypatch.setattr(watch, "download", download)
+    return fetched
+
+
+def test_any_box_becomes_a_picture_and_a_map(here, tmp_path, capsys):
+    watch.look_at([BOX[side] for side in ("west", "south", "east", "north")])
+    key = "-60.06_-10.05_-60.01_-10.01"
+    assert here == [(key, ("2016-06-01", "2016-09-30"), "2016", "clear"), (key, ("2024-06-01", "2024-09-30"), "2024", "clear")]
+    shapes = json.loads((tmp_path / "watch" / f"{key}.geojson").read_text())["features"]
+    middle = (BOX["west"] + BOX["east"]) / 2
+    centres = [np.mean(shape["geometry"]["coordinates"][0][:4], axis=0) for shape in shapes]
+    assert shapes and all(x > middle - 0.001 for x, _ in centres)
+    assert min(y for _, y in centres) > BOX["south"] - 0.003 and max(y for _, y in centres) < BOX["north"] + 0.003
+    said = capsys.readouterr().out
+    assert f"{len(shapes)} of " in said
+    from PIL import Image
+    with Image.open(tmp_path / "watch" / f"{key}.png") as image:
+        assert image.width == 3 * 900 + 40
+        pixels = np.asarray(image.convert("RGB")).astype(int)
+    row = pixels[pixels.shape[0] // 2]
+    forest, bare, flagged = row[200], row[920 + 750], row[1840 + 750]
+    assert np.abs(row[750] - forest).max() < 40                      # 2016: one forest from end to end
+    assert bare.sum() > forest.sum() + 200                           # 2024: bare in the east
+    assert flagged[0] > flagged[1] and np.abs(row[1840 + 200] - row[920 + 200]).max() < 15
+
+
+def test_a_square_lies_where_it_says(here, tmp_path):
+    (tmp_path / "sites").mkdir()
+    watch.fetch("here")
+    epsg, left, top, *_ = grid(BOX)
+    shape, = watch.outline("here", np.array([False, True]), np.array([[0, 0], [2, 3]]))["features"]
+    from rasterio.warp import transform
+    xs, ys = transform("EPSG:4326", f"EPSG:{epsg}", *zip(*shape["geometry"]["coordinates"][0]))
+    assert (min(xs), max(xs)) == pytest.approx((left + 3 * 320, left + 3 * 320 + 640), abs=0.5)
+    assert (min(ys), max(ys)) == pytest.approx((top - 2 * 320 - 640, top - 2 * 320), abs=0.5)
+
+
+def test_flagged_squares_that_overlap_count_once():
+    place = np.array([[0, 0], [0, 1], [1, 0], [1, 1], [2, 2]])
+    cells = watch.union(np.array([True, True, False, False, True]), place)
+    assert cells.astype(int).tolist() == [[1, 1, 1, 0], [1, 1, 1, 0], [0, 0, 1, 1], [0, 0, 1, 1]]
+
+
+def test_the_layer_and_its_rivals_are_held_against_the_record(here, tmp_path, monkeypatch):
+    def record(path, url, year_a, year_b, min_loss_frac):
+        assert (url, year_a, year_b, min_loss_frac) == (learn_change.gfc_url("here"), 2016, 2024, 0.25)
+        rows, across = np.load(path)["grid_shape"]
+        return np.tile(np.arange(across) >= across // 2, (rows, 1))
+    monkeypatch.setattr(learn_change, "build_reference", record)
+    got = watch.try_places(["here"])["here"]
+    grid_shape = np.load(tmp_path / "places" / "here_2024.npz")["grid_shape"]
+    assert got["squares"] == grid_shape.prod()
+    assert got["dinov2_small"]["f1"] > 0.85 and got["ndvi"]["f1"] > 0.85
+    assert got["colours"]["true_positives"] == 0                                # this one was made to say the opposite
+
+
+def test_a_place_with_a_hole_in_its_picture_gets_no_try(here, tmp_path, monkeypatch, capsys):
+    straight = watch.download
+
+    def holey(key, period, tag, where, kind):
+        straight(key, period, tag, where, kind)
+        if tag == "2016":
+            with rasterio.open(where / f"{key}_2016.tif", "r+") as out:
+                out.write(np.zeros((8, out.width), "float32"), 1, window=((0, 8), (0, out.width)))
+    monkeypatch.setattr(watch, "download", holey)
+    assert watch.try_places(["here"]) == {}
+    assert '{"no_picture": 0.0' in capsys.readouterr().out
+
+    def nothing(*a):
+        raise RuntimeError("here 2016: no scene with at most 100% cloud")
+    for file in (tmp_path / "sites").iterdir():
+        file.unlink()
+    monkeypatch.setattr(watch, "download", nothing)
+    assert watch.try_places(["here"]) == {}
+    assert "no scene" in capsys.readouterr().out
