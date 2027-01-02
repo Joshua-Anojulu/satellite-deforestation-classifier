@@ -1,15 +1,19 @@
 name: study
 
-# The three experiments of docs/backbones.md from nothing, on GitHub's machines: the pictures, the
-# classifiers, the layers that are taught the question, and the scores. It needs no account and no graphics
-# card and is free for a public repository. It takes about six hours, most of them for the training of
-# the five ResNet50s.
+# The experiments of docs/backbones.md from nothing, on GitHub's machines: the pictures, the classifiers, the
+# layers that are taught the question, the places of the lot, and the scores. It needs no graphics card and is
+# free for a public repository. It takes about seven hours, more than half of them for the training of the five
+# ResNet50s.
 
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash                 # named like this it also stops when a command in front of a | fails
 
 jobs:
   pictures:
@@ -41,6 +45,7 @@ jobs:
           name: pictures-${{ matrix.kind }}-${{ matrix.site }}
           path: data/deforestation/sites
           retention-days: 7
+          if-no-files-found: error
 
   frozen:
     name: one layer on ${{ matrix.model }}
@@ -62,6 +67,7 @@ jobs:
           name: model-${{ matrix.model }}
           path: data/satclf-outputs
           retention-days: 7
+          if-no-files-found: error
 
   trained:
     name: ResNet50, seed ${{ matrix.seed }}
@@ -90,6 +96,7 @@ jobs:
           name: model-resnet50-${{ matrix.seed }}
           path: data/satclf-outputs
           retention-days: 7
+          if-no-files-found: error
 
   score:
     name: ${{ matrix.model }}, ${{ matrix.kind }}
@@ -129,6 +136,7 @@ jobs:
           name: score-${{ matrix.model }}-${{ matrix.kind }}
           path: scores
           retention-days: 7
+          if-no-files-found: error
 
   taught:
     name: taught with ${{ matrix.features }}, ${{ matrix.kind }}
@@ -140,6 +148,8 @@ jobs:
       matrix:
         kind: *kinds
         features: [greenness, colours, resnet50_frozen, dinov2_small, dinov2_base]
+        include:
+          - {kind: clear, features: dinov2_small+colours}        # the fourth experiment
     env:
       FEATURES: ${{ matrix.features }}
       KIND: ${{ matrix.kind }}
@@ -164,9 +174,48 @@ jobs:
           name: score-taught-${{ matrix.features }}-${{ matrix.kind }}
           path: scores
           retention-days: 7
+          if-no-files-found: error
+
+  kept:
+    name: the layer to keep, ${{ matrix.features }}
+    needs: pictures
+    runs-on: *fast
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        features: [dinov2_small, colours]
+    steps:
+      - *checkout
+      - *uv
+      - *install
+      - uses: *download
+        with:
+          pattern: pictures-clear-*
+          merge-multiple: true
+          path: data/deforestation/sites
+      - run: python -u -m deforestation.learn_change "${{ matrix.features }}" --keep
+      - uses: *upload
+        with:
+          name: layer-${{ matrix.features }}
+          path: deforestation/layers/${{ matrix.features }}.json
+          retention-days: 7
+          if-no-files-found: error
+
+  lot:
+    name: the lot, drawn again
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - *checkout
+      - *uv
+      - *install
+      - run: python -u -m deforestation.places 20
+      - run: git diff --exit-code deforestation/places.json
 
   places:
     name: place ${{ matrix.place }}
+    needs: kept
     runs-on: *fast
     timeout-minutes: 60
     strategy:
@@ -177,6 +226,11 @@ jobs:
       - *checkout
       - *uv
       - *install
+      - uses: *download
+        with:
+          pattern: layer-*
+          merge-multiple: true
+          path: deforestation/layers
       - run: python -u -m deforestation.watch --places "${{ matrix.place }}"
       - name: Collect
         run: |
@@ -189,14 +243,16 @@ jobs:
           name: score-place-${{ matrix.place }}
           path: scores
           retention-days: 7
+          if-no-files-found: error
       - uses: *upload
         with:
           name: picture-${{ matrix.place }}
           path: data/deforestation/multi/places/*.jpg
           retention-days: 7
+          if-no-files-found: error
 
   table:
-    needs: [score, taught, places]
+    needs: [score, taught, places, lot]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -208,9 +264,11 @@ jobs:
           pattern: score-*
           merge-multiple: true
           path: scores
+      - run: rm paper/backbones.json          # or this one could be taken for the new one if something fails
       - run: python -m tools.backbones_table collect scores | tee -a "$GITHUB_STEP_SUMMARY"
       - run: cat paper/backbones.json
       - uses: *upload
         with:
           name: backbones
           path: paper/backbones.json
+          if-no-files-found: error

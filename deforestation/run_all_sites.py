@@ -116,8 +116,9 @@ def _score(mask_npz, key, refs):
     return out
 
 
-def folder(backbone="resnet50"):
-    return WORK if backbone == "resnet50" else WORK / backbone
+def folder(name="resnet50"):
+    """Where the files of a classifier go, or those of watch.py. The study's own have the folder above all of them."""
+    return WORK if name == "resnet50" else WORK / name
 
 
 def run_site(key, rescore=False, backbone="resnet50"):
