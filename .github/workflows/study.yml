@@ -6,6 +6,8 @@ name: study
 # ResNet50s.
 
 on:
+  push:
+    branches: [from-nothing]
   workflow_dispatch:
 
 permissions:
