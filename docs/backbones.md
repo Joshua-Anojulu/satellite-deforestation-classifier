@@ -43,10 +43,12 @@ trainings, with the lowest and the highest.
 - **Size isn't what's missing.** DINOv2 base has four times the weights of the small one and does no better.
 - **AdaBN ruins the frozen ResNet50.** Probably because its layer learned from features that were standardised
   with ImageNet's statistics, and AdaBN takes those away.
-- **The collapse of the study comes back in part.** As in the study, every training falls at both Congo sites
-  (F1 0.03 to 0.08 at Tshopo, 0.00 to 0.10 at Mai-Ndombe). Gran Chaco, at 0.00 in the study, has 0.63 here. AdaBN lifts
-  Tshopo again (0.20 to 0.25), but not Mai-Ndombe (0.04 to 0.06). Over the eight sites it gains nothing this time: 0.24
-  without it, 0.24 with it.
+- **Of the three collapses in the study, one is solid.** At Mai-Ndombe the trained networks stay near zero on all
+  three kinds of pictures (0.00 to 0.10). At Tshopo they do as long as the clouds are in the picture (0.03 to 0.08), and they
+  cover most of it in 2024. Without them it's 0.26 to 0.31. At Gran Chaco, 0.00 in the study, it's 0.58 to 0.69 on all three.
+- **AdaBN helps where the network collapses, and mostly costs elsewhere.** It lifts Tshopo with the clouds (to
+  0.20 to 0.25) and Mai-Ndombe without them (to 0.17 to 0.22). Over the eight sites it gains nothing: 0.24 without it and
+  0.24 with it, and 0.31 and 0.28 once the clouds are out.
 
 The correlation between flags and losses says the same:
 

@@ -171,6 +171,37 @@ def test_what_the_pages_say_about_the_twelve_places():
     assert f"gets {mean(ndvi):.2f} there, and {mean(b for _, b in where):.2f} on the kind of pictures that suits it better" in readme
 
 
+def test_what_the_readme_says_came_back_of_the_study():
+    plain, adapted = tables.WAYS["cnn"], tables.WAYS["adabn"]
+
+    def at(site, way, kind):
+        return [tables.scores(KEPT, kind, f"{seed}, {way}")[site] for seed in tables.seeds(KEPT)]
+    times = {3: "three", 5: "five"}[len(tables.seeds(KEPT))]
+    readme = words("README.md")
+    assert f"the network was trained {times} more times. Of the three collapses, one is solid" in readme
+    assert max(score for kind in tables.KINDS for score in at("mai_ndombe_drc", plain, kind)) < 0.11
+    cloudy, clear = (mean(at("tshopo_drc", plain, kind)) for kind in ("study", "clear"))
+    assert f"At Tshopo it gets {cloudy:.2f} while clouds cover the picture of 2024, and {clear:.2f} without them" in readme
+    assert max(at("tshopo_drc", plain, "study")) < min(at("tshopo_drc", plain, "clear")) - 0.1
+    assert f"At Gran Chaco it no longer collapses ({mean(at('gran_chaco_paraguay', plain, 'study')):.2f})" in readme
+    assert mean(at("tshopo_drc", adapted, "study")) > cloudy + 0.1
+    assert mean(at("mai_ndombe_drc", adapted, "clear")) > mean(at("mai_ndombe_drc", plain, "clear")) + 0.1
+    gains = [f"{mean(tables.trained(KEPT, kind, way)):.2f}" for kind in ("study", "clear") for way in (plain, adapted)]
+    assert float(gains[1]) <= float(gains[0]) + 0.01 and float(gains[3]) <= float(gains[2])
+
+    def span(site, way, *kinds):
+        got = [score for kind in kinds for score in at(site, way, kind)]
+        return f"{min(got):.2f} to {max(got):.2f}"
+    docs, every = words("docs/backbones.md"), tuple(tables.KINDS)
+    for sentence in (f"stay near zero on all three kinds of pictures ({span('mai_ndombe_drc', plain, *every)})",
+                     f"as long as the clouds are in the picture ({span('tshopo_drc', plain, 'study')})",
+                     f"Without them it's {span('tshopo_drc', plain, 'clear')}.",
+                     f"At Gran Chaco, 0.00 in the study, it's {span('gran_chaco_paraguay', plain, *every)} on all three",
+                     f"(to {span('tshopo_drc', adapted, 'study')}) and Mai-Ndombe without them (to {span('mai_ndombe_drc', adapted, 'clear')})",
+                     f"it gains nothing: {gains[0]} without it and {gains[1]} with it, and {gains[2]} and {gains[3]} once the clouds are out"):
+        assert sentence in docs, sentence
+
+
 def test_calling_every_square_lost_beats_the_classifier_of_the_study():
     """0.17 is the mean that the study found for it. tests/test_published_numbers.py holds that one."""
     floor = tables.overall(KEPT, "study", "every square")

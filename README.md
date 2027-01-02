@@ -74,6 +74,13 @@ intervals that do not overlap. At three of the other five the score drops, by 0.
 It gives the steadiest detector of the three without giving the strongest. The NDVI baseline
 has the highest mean and still breaks on its own, finding 2 of 383 loss cells at Santa Cruz.
 
+**What came back.** In January 2027 the pictures were fetched anew and the network was trained
+three more times. Of the three collapses, one is solid: at Mai-Ndombe it stays near zero on every kind
+of picture. At Tshopo it gets 0.05 while clouds cover the picture of 2024, and 0.29 without them, so
+there it looks like the clouds and not the biome. At Gran Chaco it no longer collapses (0.63). AdaBN
+still helps where the network collapses, but over the eight sites it gains nothing.
+[docs/backbones.md](docs/backbones.md) has the numbers.
+
 ## What you can check here, and what you cannot
 
 **Everything on this page about the frozen networks can be done again from nothing**, by anybody and for
@@ -158,7 +165,7 @@ git clone https://github.com/Joshua-Anojulu/satellite-deforestation-classifier
 cd satellite-deforestation-classifier
 uv venv && source .venv/bin/activate     # .venv\Scripts\activate on Windows
 uv pip install -r requirements-dev.txt   # no torch, about 30 seconds
-pytest -q                                # 555 pass, 23 skip on Linux, about a minute
+pytest -q                                # 556 pass, 23 skip on Linux, about a minute
 python tools/plot_transfer_gap.py        # redraws the figure above, byte for byte
 ```
 
@@ -285,7 +292,7 @@ question and are not part of the results above:
 - `forecast/` is the OpenStreetMap and Hansen ingestion layer for the study that followed,
   planned in `docs/notes/FORECAST-PLAN.md` and unfinished, with `scripts/` holding its two
   PowerShell helpers. Parts of it are built on Windows file APIs. On Linux 8 of its 37
-  modules don't import, and 164 of this repository's 754 tests can't run. GitHub only runs
+  modules don't import, and 164 of this repository's 755 tests can't run. GitHub only runs
   Linux, so those are not shown to pass anywhere here.
 
 `docs/notes/` holds the plans and the adversarial review logs for both, with an index.
@@ -297,6 +304,8 @@ question and are not part of the results above:
 - It learned from 2016 against 2024 and from dry seasons between June and September. Other years and other
   seasons are untested.
 - The classifier learned from European scenes and is applied to tropical forest.
+- The check of the study's own pictures (`deforestation/diagnose_composites.py`) can't see clouds,
+  because a cloud is a valid pixel. One of the pictures fetched since is mostly cloud and passes it.
 - EuroSAT is split at random, so squares cut from the same scene can be in both training and
   test. The 98.3% may owe something to that.
 - 640 m squares cannot see small or linear clearings, which holds recall down.
