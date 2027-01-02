@@ -120,11 +120,12 @@ def test_a_scene_between_the_pixels_of_the_grid_is_refused(tmp_path):
 
 
 def test_the_map_of_the_clouds_is_twice_as_coarse_and_may_begin_half_a_pixel_earlier(tmp_path):
-    classes = [[4, 5, 9], [3, 0, 6], [10, 7, 1]]             # green, bare, cloud / shadow, nothing, water / cirrus, unclear, broken
+    classes = [[4, 5, 9], [3, 0, 6],                         # green, bare, cloud / shadow, nothing, water
+               [10, 7, 1], [8, 11, 2]]                       # cirrus, unclear, broken / half a cloud, snow, dark ground
     path = write(tmp_path / "map.tif", classes, size=20)
-    says = np.array([[1, 1, 2], [2, 0, 1], [2, 1, 2]])
+    says = np.array([[1, 1, 2], [2, 0, 1], [2, 1, 2], [2, 2, 1]])
     fine = says.repeat(2, axis=0).repeat(2, axis=1)
-    assert archive.read_map(path, ZONE, LEFT, TOP, 6, 6).tolist() == fine.tolist()
+    assert archive.read_map(path, ZONE, LEFT, TOP, 6, 8).tolist() == fine.tolist()
     assert archive.read_map(path, ZONE, LEFT + 10, TOP - 10, 4, 3).tolist() == fine[1:4, 1:5].tolist()
     assert archive.read_map(path, ZONE, LEFT + 10, TOP, 3, 5).tolist() == fine[:5, 1:4].tolist()
 
