@@ -30,6 +30,7 @@ from deforestation.sites import SITES
 from deforestation.validate_gfw import score
 
 BEST = "dinov2_small"
+SMALLER = (0.01, 0.05, 0.10)               # a square counts as lost from a quarter on. How many marks have at least this much?
 TINT, RIM = (238, 60, 130), 8              # the colour of what is flagged, and how many pixels of its edge are solid
 
 
@@ -157,9 +158,9 @@ def try_places(names):
         except RuntimeError as no:
             print(no)
         lost = learn_change.record(key, work, place)
+        smaller = {f"{share:.2f}": learn_change.record(key, work, place, share) for share in SMALLER}
         results[key] = {"squares": len(lost), **{name: score(said, lost, 2016, 2024, HEADLINE) for name, said in flags.items()},
-                        "marked_and_lost_from": {f"{share:.2f}": int((flags[BEST] & learn_change.record(key, work, place, share)).sum())
-                                                 for share in (0.01, 0.05, 0.10, HEADLINE)}}
+                        "smaller_losses": {share: [int((flags[BEST] & some).sum()), int(some.sum())] for share, some in smaller.items()}}
         maps = {"marked": union(flags[BEST], place), "lost in the record": union(lost, place)}
         paint(key, maps, width=560, across=2).save(work / f"{key}.jpg", quality=88)
         (work / f"{key}_result.json").write_text(json.dumps(results[key], indent=1) + "\n")
