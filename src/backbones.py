@@ -16,6 +16,8 @@ can only happen here.
 started from, with the same ImageNet weights, before any training on EuroSAT. Without it
 nobody could tell what comes from DINOv2 and what comes from leaving a backbone alone.
 """
+import hashlib
+
 import torch
 from torch import nn
 
@@ -29,6 +31,11 @@ FROZEN = {
 }
 
 
+# A frozen transformer gives the same features for the same pictures, and the study shows it every
+# batch of a scene three times: as it comes, then twice for AdaBN. So it remembers them.
+SEEN = {}
+
+
 class Frozen(nn.Module):
     def __init__(self, name: str, pretrained: bool = True):
         import timm                      # only these need it, the ResNet50 of the study does without
@@ -39,10 +46,20 @@ class Frozen(nn.Module):
         for weight in self.body.parameters():
             weight.requires_grad = False
         width = self.body.num_features * (1 if name.startswith("resnet") else 2)
+        self.steady = not any(isinstance(part, nn.BatchNorm2d) for part in self.body.modules())
+        self.name = name
         self.norm = nn.BatchNorm1d(width, affine=False)
         self.head = nn.Linear(width, config.NUM_CLASSES)
 
     def features(self, images: torch.Tensor) -> torch.Tensor:
+        if not self.steady:                      # AdaBN changes a ResNet inside
+            return self._look(images)
+        batch = self.name, hashlib.sha1(images.cpu().numpy().tobytes()).digest()
+        if batch not in SEEN:
+            SEEN[batch] = self._look(images)
+        return SEEN[batch]
+
+    def _look(self, images: torch.Tensor) -> torch.Tensor:
         """ResNet50: the average over the picture, which is what its own last layer gets.
         DINOv2: its summary token next to the average over the patches, as in its own evaluation."""
         out = self.body.forward_features(images)

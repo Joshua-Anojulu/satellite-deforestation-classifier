@@ -25,6 +25,11 @@ CPU = torch.device("cpu")
 
 
 @pytest.fixture(autouse=True)
+def nothing_seen(monkeypatch):
+    monkeypatch.setattr(backbones, "SEEN", {})
+
+
+@pytest.fixture(autouse=True)
 def full_precision(monkeypatch):
     """Newer processors would use half of it, which is exact to three digits only."""
     monkeypatch.setattr("src.utils.half_precision", lambda device: torch.autocast(device.type, enabled=False))
@@ -54,6 +59,21 @@ def test_dinov2_gives_its_summary_and_the_average_over_the_patches(pictures):
     assert tokens.shape == (3, 1 + 16 * 16, 384)               # 224 px in patches of 14, and the summary in front
     torch.testing.assert_close(features[:, :384], tokens[:, 0])
     torch.testing.assert_close(features[:, 384:], tokens[:, 1:].mean(1))
+
+
+def test_only_a_network_that_nothing_changes_remembers_what_it_saw(pictures, monkeypatch):
+    for name, looks in (("dinov2_small", 2), ("resnet50_frozen", 4)):
+        torch.manual_seed(0)
+        model, asked = backbones.Frozen(name, pretrained=False).eval(), []
+        straight = model.body.forward_features
+        monkeypatch.setattr(model.body, "forward_features", lambda images: asked.append(1) or straight(images))
+        with torch.no_grad():
+            first, again, other = (model.features(p) for p in (pictures, pictures.clone(), pictures[:2]))
+            twin = backbones.Frozen.features(model, pictures)
+        assert len(asked) == looks, name
+        torch.testing.assert_close(again, first)
+        torch.testing.assert_close(twin, first)
+        torch.testing.assert_close(other, first[:2], rtol=1e-3, atol=1e-3)
 
 
 def test_the_resnet_gives_what_its_own_last_layer_would_get(pictures):
