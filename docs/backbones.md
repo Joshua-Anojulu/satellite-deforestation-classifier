@@ -111,3 +111,23 @@ eight times, so that every site is the unseen one once (`deforestation/learn_cha
 - **What it can't show:** the record teaches it and the record scores it, so it may learn the
   record's habits as well. NDVI's rule never sees the record. To be fair to it, the taught greenness
   is its stand-in.
+
+## A third test: places drawn by lot
+
+*Written when the second experiment had its results for DINOv2 small, and before a layer was kept or any
+of these places was drawn.*
+
+The layer that is kept for others to use is taught at all eight sites, on DINOv2 small and on the
+pictures without the clouds, because that did best. It is set up as before, by leaving each site out
+in turn. So no site of the study can say any more how good it is. New places can.
+
+- **Twelve places, drawn by lot** (`deforestation/places.py`): a box of 0.25 by 0.25 degrees anywhere
+  on Earth between the latitudes of the northernmost and the southernmost site. It counts if the record
+  has at least 3% of its squares as lost, as at every site of the study, and if it touches none of them.
+  A place without a picture in one of the two years is replaced by the next one. Nobody looks at a
+  place before the layer has had its one try there.
+- **The ninth site of the study gets one try too.** Kalimantan was left out because of the clouds in
+  2016. It is counted apart.
+- **The rivals:** the taught colours, kept in the same way, and NDVI's rule.
+- **What counts as better:** a higher mean F1 over the twelve, and a higher F1 at nine or more of them.
+- If the layer isn't better than both, the README doesn't recommend it.
