@@ -26,10 +26,9 @@ jobs:
         run: |
           uv venv --python 3.13 .venv
           uv pip install --python .venv/bin/python torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          uv pip install --python .venv/bin/python timm numpy rasterio requests scikit-learn scipy matplotlib seaborn pillow
+          uv pip install --python .venv/bin/python timm numpy scipy rasterio requests pillow matplotlib
       - env:
           BOX: ${{ inputs.box }}
-          SATCLF_DATA_ROOT: data
         run: |
           read -r -a box <<< "${BOX//,/ }"
           .venv/bin/python -m deforestation.watch "${box[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

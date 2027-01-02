@@ -1,6 +1,10 @@
 """The lot that draws places for the third test of docs/backbones.md, and the command that looks at any place."""
 import itertools
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -23,6 +27,16 @@ def scene(path, box, bands):
                        transform=from_origin(left, top, 10, 10)) as out:
         for band in range(4):
             out.write(bands(band, height, width).astype("float32"), band + 1)
+
+
+def test_on_a_stranger_s_computer_everything_goes_into_data():
+    root = Path(__file__).resolve().parents[1]
+    ask = [sys.executable, "-c", "import config; print(config.DEFO_DIR)"]
+    for value, want in ((None, root / "data"), ("elsewhere", Path("elsewhere"))):
+        env = {name: v for name, v in os.environ.items() if name != "SATCLF_DATA_ROOT"} | ({"SATCLF_DATA_ROOT": value} if value else {})
+        said = subprocess.run(ask, cwd=root, env=env, capture_output=True, text=True, check=True).stdout.strip()
+        assert Path(said) == want / "deforestation"
+    assert "data/" in (root / ".gitignore").read_text().split()
 
 
 def test_the_tile_of_the_record_is_the_one_the_study_read():

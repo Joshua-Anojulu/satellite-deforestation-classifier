@@ -189,9 +189,9 @@ python -m deforestation.learn_change dinov2_small --keep      # taught at all ei
 python -m deforestation.watch --places                 # the twelve places that were drawn by lot
 ```
 
-Large files default to a folder on the Windows machine this was written on. Set
-`SATCLF_DATA_ROOT` (and `RISK_DATA_ROOT` for `risk/`) to put them anywhere else. Three scripts of
-`risk/` still have that folder written into them.
+Large files go into `data/`, which git ignores, or wherever `SATCLF_DATA_ROOT` points. `risk/` has a
+`RISK_DATA_ROOT` of its own, and three of its scripts still name a folder on the Windows machine they
+were written on.
 
 ## How it works
 
