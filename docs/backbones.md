@@ -2,8 +2,8 @@
 
 [Issue 1](https://github.com/Joshua-Anojulu/satellite-deforestation-classifier/issues/1)
 asks for it: swap the ResNet50 for a small DINOv2 or DINOv3 that somebody else has trained
-and that stays as it is. This page says how I compare them. It was written before the first
-run, so that the result can't decide what counts as a good one.
+and that stays as it is. This page says how the two are compared. Most of it was written before the
+first run, so that the result can't decide what counts as a good one. What came later says so.
 
 ## Two questions
 
@@ -53,12 +53,36 @@ too much for the numbers on this page to be read next to those in the README.
 
 The rule of the study is a median over all scenes with at most 25% cloud. Where few scenes pass
 it, the clouds stay in the picture: at Tshopo the one of 2024 is the middle of two scenes, and
-most of it is cloud. So every classifier is scored on a second set as well: every scene of the
-season, with the cloudy pixels taken out by ESA's own map of each scene, and of the days that are
-left the value that a quarter of them lie below, because haze only ever makes a pixel brighter
-(`--clear`). I chose that rule out of eight by looking at the pictures of Tshopo, Mai-Ndombe,
-Riau and Santa Cruz. The first set shows what the classifiers make of the pictures as the study
-made them. The second shows what they make of the forest.
+most of it is cloud. So every classifier is scored on a second kind of pictures as well: every
+scene of the season, with the cloudy pixels taken out by ESA's own map of each scene, and of the
+days that are left the value that a quarter of them lie below, because haze only ever makes a
+pixel brighter (`--kind clear`). That rule was picked out of eight by looking at the pictures of
+Tshopo, Mai-Ndombe, Riau and Santa Cruz. The first kind shows what the classifiers make of the
+pictures as the study made them. The second shows what they make of the forest.
 
-At that point no classifier had been scored on either set. NDVI had been scored on the first
+At that point no classifier had been scored on either kind. NDVI had been scored on the first
 one and on an earlier try of the second.
+
+## Added after the first scores, before those that decide
+
+Known by then: NDVI on all pictures, DINOv2 small at all eight sites on the first kind and at most
+of them on the others, and the frozen ResNet50 at six sites on the second kind. Not known: any score
+of a ResNet50 that was trained on EuroSAT, on any kind of pictures, and any of DINOv2 base.
+
+**A third kind of pictures.** EuroSAT was cut from the light as it arrives at the satellite
+(Level-1C). The study uses the light as worked out for the ground (Level-2A) and stretches the
+colours of every scene until they match those of EuroSAT on average. That also stretches a scene
+that is nothing but forest until it is as varied as ten kinds of land. The same scenes exist as
+Level-1C, and the authors of EuroSAT publish the command that made their pictures, so these need no
+stretching (`--kind eurosat`). The idea is older than any score of a classifier. The code was
+written when the first two scores of the frozen ResNet50 were known, both on the second kind.
+
+**A second measure.** F1 has a floor in this study, and it isn't 0: whoever calls every square lost
+gets a mean F1 of 0.194 over these eight sites. So the tables have a line for that. And next to
+every F1 stands the correlation between the flags and the losses (Matthews'), where flagging
+everything and guessing both get 0.
+
+**The rule, made exact.** It looks at the first kind of pictures and at F1, as planned. "In the same
+setting" means that DINOv2 small has to beat all five as they come, and all five after AdaBN. One
+of the two isn't enough. The other pictures and the second measure can't turn a no into a yes. If
+one of them contradicts a yes, the ResNet50 stays as well.
