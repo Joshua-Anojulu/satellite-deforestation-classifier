@@ -1,4 +1,4 @@
-"""The settings the published numbers were made with, against what the README and the paper say.
+"""The settings the published numbers were made with, against what docs/study.md and the paper say.
 
 The rules take most of these as arguments, so their own tests can't tell whether the study ran them
 with the right ones. With other settings the numbers on the page would belong to another study.
@@ -25,25 +25,25 @@ def words(name):
 
 
 def test_a_square_is_lost_at_a_quarter_and_the_paper_reports_a_half_too():
-    quarter = re.search(r"counting a square as lost when at least (\d+)% of its", words("README.md"))
+    quarter = re.search(r"counting a square as lost when at least (\d+)% of its", words("docs/study.md"))
     assert run_all_sites.HEADLINE == int(quarter[1]) / 100 == 0.25
     both = re.search(r"GFW loss-frac thresholds of >=(\d+)% and >=(\d+)%", words("paper/results_summary.md"))
     assert run_all_sites.FRACS == [int(n) / 100 for n in both.groups()] == [0.25, 0.50]
 
 
-def test_the_classes_that_count_as_clearing_are_the_five_the_readme_and_the_paper_name():
-    readme = re.search(r"one of ([\w, ]+) in 2024\.", words("README.md"))[1]
+def test_the_classes_that_count_as_clearing_are_the_five_the_page_and_the_paper_name():
+    page = re.search(r"one of ([\w, ]+) in 2024\.", words("docs/study.md"))[1]
     paper = re.search(r"one of \{([\w, ]+)\} in 2024", words("paper/paper.md"))[1]
-    for text in (readme, paper):
+    for text in (page, paper):
         assert set(re.split(r", | or ", text)) == config.DEFORESTATION_TARGETS
     assert len(config.DEFORESTATION_TARGETS) == 5
 
 
 def test_the_intervals_resample_blocks_of_two_by_two():
-    assert "the bootstrap draws blocks of 2x2 squares" in words("README.md")
+    assert "the bootstrap draws blocks of 2x2 squares" in words("docs/study.md")
     assert run_all_sites.BLOCK == 2
     assert (patchify.PATCH, run_all_sites.STRIDE) == (64, 32)
-    assert "(64 px patches on a 32 px stride)" in words("README.md")
+    assert "(64 px patches on a 32 px stride)" in words("docs/study.md")
 
 
 def test_a_thousand_resamples_with_the_seed_the_paper_gives():
@@ -153,7 +153,7 @@ def test_the_scenes_are_asked_for_in_red_green_blue_and_near_infrared(tmp_path, 
     assert asked == [("SENTINEL2_L2A", bands, ["2016-06-01", "2016-09-30"]), median,
                      ("SENTINEL2_L2A", bands, ["2024-06-01", "2024-09-30"]), median]
     assert sorted(p.name for p in tmp_path.iterdir()) == ["rondonia_2016.tif", "rondonia_2024.tif"]
-    assert "the 2016 composite is a June to September median" in words("README.md")
+    assert "the 2016 composite is a June to September median" in words("docs/study.md")
 
 
 def test_only_forest_counts_as_forest_in_2016():

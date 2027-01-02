@@ -96,7 +96,7 @@ def test_the_interval_brackets_the_point_estimate():
 
 
 def test_block_resampling_gives_a_wider_interval_than_iid_cells():
-    """The README claims the naive i.i.d. cell bootstrap is too narrow on this
+    """docs/study.md claims the naive i.i.d. cell bootstrap is too narrow on this
     overlapping grid. block=1 is that naive bootstrap; the default block=2 is
     the one the paper reports."""
     change, ref = _overlapping_grid()

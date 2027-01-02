@@ -1,4 +1,4 @@
-"""The README, paper/results_summary.md, paper/paper.md and paper/paper.tex all
+"""docs/study.md, paper/results_summary.md, paper/paper.md and paper/paper.tex all
 quote the same multi-site run. The run's own output files are too large to commit,
 so the numbers live only in prose, and prose drifts. These tests pin the four
 copies to each other and re-derive every aggregate from the per-site values.
@@ -14,7 +14,7 @@ import pytest
 from tools.results_table import METHODS, mean, read_sites, sample_sd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-README = REPO_ROOT / "README.md"
+STUDY = REPO_ROOT / "docs" / "study.md"
 PAPER = REPO_ROOT / "paper" / "paper.md"
 PAPER_TEX = REPO_ROOT / "paper" / "paper.tex"
 RESULTS_MD = REPO_ROOT / "paper" / "results_summary.md"
@@ -27,17 +27,17 @@ def _flat(path) -> str:
 
 SITES = read_sites()
 
-# Site names as the README spells them (accented) against the results table.
-README_NAME = {
+# Site names as docs/study.md spells them (accented) against the results table.
+ACCENTED = {
     "Rondonia": "Rond\u00f4nia",
     "Sao Felix do Xingu": "S\u00e3o F\u00e9lix do Xingu",
 }
 
 
-def _readme_table_rows():
-    """The 'Results at a glance' per-site table in the README."""
+def _study_table_rows():
+    """The per-site table in docs/study.md."""
     rows = {}
-    for line in README.read_text(encoding="utf-8").splitlines():
+    for line in STUDY.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line.startswith("|"):
             continue
@@ -116,15 +116,15 @@ def test_the_results_table_has_the_eight_sites_the_text_claims():
     assert len({s.name for s in SITES}) == 8
 
 
-def test_the_readme_table_matches_the_results_file():
-    rows = _readme_table_rows()
-    assert rows, "no per-site table found in README.md"
+def test_the_table_matches_the_results_file():
+    rows = _study_table_rows()
+    assert rows, "no per-site table found in docs/study.md"
     for site in SITES:
-        name = README_NAME.get(site.name, site.name)
-        assert name in rows, f"{name} missing from the README table"
+        name = ACCENTED.get(site.name, site.name)
+        assert name in rows, f"{name} missing from the table in docs/study.md"
         for method in METHODS:
             assert rows[name][method] == pytest.approx(site.f1[method], abs=1e-9), \
-                f"{name}/{method} differs between README.md and results_summary.md"
+                f"{name}/{method} differs between docs/study.md and results_summary.md"
 
 
 @pytest.mark.parametrize("method", METHODS)
@@ -133,7 +133,7 @@ def test_the_quoted_mean_and_sd_follow_from_the_per_site_values(method):
     with the sample (n-1) sd that run_all_sites uses."""
     values = [s.f1[method] for s in SITES]
     m, sd = mean(values), sample_sd(values)
-    text = _flat(RESULTS_MD) + _flat(README)
+    text = _flat(RESULTS_MD) + _flat(STUDY)
     assert f"{m:.3f}" in text, f"{method} mean {m:.3f} is quoted nowhere"
     # sd is quoted to 3 dp; allow the last digit to differ, since the published
     # per-site values are themselves rounded to 3 dp before this sum.
@@ -146,7 +146,7 @@ def test_the_collapse_count_matches_the_table():
     collapsed = [s.name for s in SITES if s.f1["cnn"] <= 0.001]
     assert len(collapsed) == 3
     assert set(collapsed) == {"Tshopo", "Mai-Ndombe", "Gran Chaco"}
-    for text in (_flat(README), _flat(PAPER)):
+    for text in (_flat(STUDY), _flat(PAPER)):
         assert "3 of 8" in text or "three of the eight" in text
 
 
@@ -159,13 +159,13 @@ def test_the_per_site_wins_tally_matches_the_table():
 
 
 def test_ndvi_beats_the_unadapted_cnn_on_average():
-    """The README leads with this comparison, so it should break loudly if a
+    """The study leads with this comparison, so it should break loudly if a
     future run reverses it."""
     assert mean(s.f1["ndvi"] for s in SITES) > mean(s.f1["cnn"] for s in SITES)
 
 
 def test_adabn_is_the_steadiest_detector():
-    """The other claim the README leads with: lowest spread, not highest mean."""
+    """The other claim the study leads with: lowest spread, not highest mean."""
     sds = {m: sample_sd([s.f1[m] for s in SITES]) for m in METHODS}
     assert min(sds, key=sds.get) == "adabn"
     assert max((mean(s.f1[m] for s in SITES) for m in METHODS)) == \
@@ -269,7 +269,7 @@ def test_no_document_quotes_a_p_value_the_table_does_not_give():
         allowed |= {f"{p:.2f}", f"{p:.3f}"}
 
     quoted = set()
-    for path in (README, PAPER, PAPER_TEX, RESULTS_MD):
+    for path in (STUDY, PAPER, PAPER_TEX, RESULTS_MD):
         quoted |= set(re.findall(r"p=(\d\.\d+)", _flat(path)))
     assert quoted, "the documents quote no p-value at all"
     assert quoted <= allowed, \
@@ -281,7 +281,7 @@ def test_the_cnn_versus_ndvi_statistic_is_the_published_w_of_4():
     w, _ = stats.wilcoxon([s.f1["cnn"] for s in SITES], [s.f1["ndvi"] for s in SITES])
     assert w == 4
     assert "W=4" in _flat(RESULTS_MD)
-    assert "p=0.055" in _flat(README)
+    assert "p=0.055" in _flat(STUDY)
 
 
 def test_the_site_registry_holds_the_eight_evaluated_sites_and_the_one_excluded():
@@ -294,7 +294,7 @@ def test_the_site_registry_holds_the_eight_evaluated_sites_and_the_one_excluded(
     excluded = [k for k, v in SITES.items() if v.get("exclude")]
     assert len(evaluated) == len(SITES) - 1 == 8
     assert excluded == ["kalimantan"]
-    for path in (README, PAPER, RESULTS_MD):
+    for path in (STUDY, PAPER, RESULTS_MD):
         assert "Kalimantan" in _flat(path), \
             f"{path.name} does not mention the site that was left out"
 
@@ -310,25 +310,25 @@ def test_every_evaluated_site_pins_a_hansen_tile():
         assert site["bbox"]["south"] < site["bbox"]["north"]
 
 
-def _readme_flat():
-    return " ".join((REPO_ROOT / "README.md").read_text(encoding="utf-8").replace("**", "").split())
+def _study_flat():
+    return " ".join(STUDY.read_text(encoding="utf-8").replace("**", "").split())
 
 
-def test_the_readmes_last_row_and_sentences_follow_from_the_table():
-    readme = _readme_flat()
+def test_the_last_row_and_the_sentences_follow_from_the_table():
+    page = _study_flat()
     means = {m: mean([s.f1[m] for s in SITES]) for m in METHODS}
-    row = next(line for line in (REPO_ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+    row = next(line for line in STUDY.read_text(encoding="utf-8").splitlines()
                if line.startswith("| **mean"))
     quoted = [float(x) for x in re.findall(r"(\d\.\d+) ±", row)]
     assert quoted == [round(means[m], 3) for m in METHODS]
     cnn, adabn, ndvi = (means[m] for m in METHODS)
-    assert f"F1 {cnn:.2f} on average" in readme and f"scores {ndvi:.2f} on the same squares" in readme
-    assert f"the means are {cnn:.2f} for the plain ResNet50, {adabn:.2f} with AdaBN and {ndvi:.2f} for NDVI" in readme
+    assert f"F1 {cnn:.2f} on average" in page and f"scores {ndvi:.2f} on the same squares" in page
+    assert f"the means are {cnn:.2f} for the plain ResNet50, {adabn:.2f} with AdaBN and {ndvi:.2f} for NDVI" in page
     words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"]
     wins = sum(s.f1[METHODS[2]] == max(s.f1.values()) for s in SITES)
-    assert f"NDVI takes the highest mean and wins {words[wins]} sites" in readme
+    assert f"NDVI takes the highest mean and wins {words[wins]} sites" in page
     collapsed = sum(s.f1[METHODS[0]] < 0.01 for s in SITES)
-    assert f"At {words[collapsed]} of the eight sites the classifier finds nothing usable" in readme
+    assert f"At {words[collapsed]} of the eight sites the classifier finds nothing usable" in page
 
 
 def _from_the_record(pattern):
@@ -338,36 +338,36 @@ def _from_the_record(pattern):
     return found.groups()
 
 
-def test_the_readmes_spreads_are_the_recorded_ones():
-    row = next(line for line in README.read_text(encoding="utf-8").splitlines() if line.startswith("| **mean"))
+def test_the_spreads_are_the_recorded_ones():
+    row = next(line for line in STUDY.read_text(encoding="utf-8").splitlines() if line.startswith("| **mean"))
     recorded = [_from_the_record(rf"\| {re.escape(name)} \| \d\.\d+ \+/- (\d\.\d+) \|")[0]
                 for name in ("CNN", "CNN+AdaBN", "NDVI (Otsu)")]
     assert re.findall(r"± (\d\.\d+)", row) == recorded
 
 
-def test_the_readmes_sentences_about_single_sites_follow_from_the_record():
-    readme = _readme_flat()
+def test_the_sentences_about_single_sites_follow_from_the_record():
+    page = _study_flat()
     site = {s.name: s.f1 for s in SITES}
-    assert f"Tshopo goes from F1 {site['Tshopo']['cnn']:.3f} to {site['Tshopo']['adabn']:.3f}" in readme
+    assert f"Tshopo goes from F1 {site['Tshopo']['cnn']:.3f} to {site['Tshopo']['adabn']:.3f}" in page
     assert max(site, key=lambda name: site[name]["cnn"]) == "Mato Grosso"
-    assert f"scores its best at Mato Grosso ({site['Mato Grosso']['cnn']:.3f})" in readme
+    assert f"scores its best at Mato Grosso ({site['Mato Grosso']['cnn']:.3f})" in page
     found, lost = _from_the_record(r"(\d+) detections against (\d+) reference loss cells; both correct")
-    assert f"finding {found} of {lost} loss cells at Santa Cruz" in readme
+    assert f"finding {found} of {lost} loss cells at Santa Cruz" in page
     assert round(2 * int(found) / (int(found) + int(lost)), 3) == site["Santa Cruz"]["ndvi"]
     found, lost = _from_the_record(r"Mai-Ndombe \(([\d,]+) detections vs (\d+) reference cells")
-    assert f"over-detects at Mai-Ndombe ({found} detections against {lost} reference squares)" in readme
+    assert f"over-detects at Mai-Ndombe ({found} detections against {lost} reference squares)" in page
 
 
-def test_the_readmes_sentences_about_the_ablation_follow_from_the_record():
-    readme = _readme_flat()
+def test_the_sentences_about_the_ablation_follow_from_the_record():
+    page = _study_flat()
     moment, = _from_the_record(r"per-channel moment match \| [\d.]+ \| ([\d.]+%) \|")
     adabn, = _from_the_record(r"AdaBN \(recompute BatchNorm stats\) \| [\d.]+ \| ([\d.]+%) \|")
-    assert f"recovering {adabn} of the accuracy lost to a radiometric shift against {moment} for moment matching" in readme
-    assert f"recovered {adabn} of the accuracy lost to a nonlinear radiometric shift, against {moment} for moment matching" in readme
+    assert f"recovering {adabn} of the accuracy lost to a radiometric shift against {moment} for moment matching" in page
+    assert f"recovered {adabn} of the accuracy lost to a nonlinear radiometric shift, against {moment} for moment matching" in page
     water, = _from_the_record(r"classified ~(\d+%) SeaLake")
-    assert f'the "{water} of a rainforest scene read as water" measurement' in readme
+    assert f'the "{water} of a rainforest scene read as water" measurement' in page
 
 
-def test_the_reference_colours_are_the_ones_the_readme_gives():
+def test_the_reference_colours_are_the_ones_the_page_gives():
     from deforestation.patchify import EUROSAT_MEAN
-    assert f"({', '.join(str(round(float(v))) for v in EUROSAT_MEAN)})" in _readme_flat()
+    assert f"({', '.join(str(round(float(v))) for v in EUROSAT_MEAN)})" in _study_flat()

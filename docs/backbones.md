@@ -9,11 +9,11 @@ ran, so that the result can't decide what counts as a good one. The plans are be
    forest loss a little worse than the ResNet50 does.
 2. **With another question: yes.** With a layer that learned the question itself, was forest lost here,
    the same frozen DINOv2 goes from 0.22 to 0.40, and to 0.51 on pictures without the clouds.
-3. **At places nobody chose: yes.** That layer was kept and tried once at twelve places drawn by lot. Its
-   mean F1 there is 0.54.
+3. **At places nobody chose: yes.** That layer was kept and tried once at twelve places picked at random. Its
+   mean F1 there is 0.54. [All twelve](places.md), with their pictures.
 
 ![Dot plot of the mean F1 over the eight sites. Asked which of ten kinds of land a square shows, every network
-lands between 0.19 and 0.32, close to the 0.19 of calling every square lost. Taught to say whether forest was lost,
+lands between 0.19 and 0.31, close to the 0.19 of calling every square lost. Taught to say whether forest was lost,
 DINOv2 small reaches 0.40, and 0.51 without the clouds.](question.png)
 
 ## 1. As a drop-in
@@ -126,7 +126,7 @@ Site by site, on pictures as in the study:
 | DINOv2 base, frozen | 0.55 | 0.43 | 0.56 | 0.37 | 0.18 | 0.27 | 0.28 | 0.70 | 0.42 |
 | NDVI's rule, not taught | 0.47 | 0.28 | 0.70 | 0.13 | 0.46 | 0.36 | 0.00 | 0.50 | 0.36 |
 
-## 3. At places drawn by lot
+## 3. At places picked at random
 
 The layer for others to use (`deforestation/layers/dinov2_small.json`, 18 KB) was taught at all eight sites on
 pictures without the clouds. It got one try at each of twelve places that nobody had chosen or looked at:
@@ -155,22 +155,31 @@ pictures without the clouds. It got one try at each of twelve places that nobody
 - The 95% interval for its mean is 0.44 to 0.63, by Student's t over the twelve places.
 - Over all twelve it flags 18,438 squares. 8,223 of them are lost in the record, 45 of 100, and it finds
   61 of 100 that are.
+- **Many of the wrong marks are near misses.** A square counts as lost from 25% on. Of 100 marks 69 have at least 10%
+  of their area lost, 78 at least 5% and 88 at least 1%. Of 100 squares in general it's 32, 41 and 55.
 - NDVI's rule does better on pictures as in the study (0.36 against 0.22 at the eight sites). So afterwards it got
   those at the twelve places as well, where there were any. It's still lower at 10 of 11.
 - Calling every square lost gets 0.58 on the coast of Madagascar, because 41 of 100 squares are lost there. The layer's
   0.63 is little more.
 
-![Four satellite pictures of the same 27 by 28 km in southern Angola. In 2016 there are small fields along two dry
-valleys. In 2024 they have spread into the forest between them. Below, in pink, what the layer flags and what
-Global Forest Watch has as lost. The two nearly agree.](angola.jpg)
-
-*Southern Angola in 2016 and 2024. Below, what the layer flags and what the record has. It's the best of the twelve, with an F1 of
-0.75. Contains modified Copernicus Sentinel data 2016 and 2024.*
+- **Where it goes wrong, as far as one can see.** At the two worst places clouds or haze are left in the picture of
+  2016, when only one of the two satellites was up. In Madre de Dios and in northern Mato Grosso it misses whole
+  blocks that look like forest in both pictures. Most likely those trees fell after 2016 and have grown back, and
+  two pictures can't show that.
 
 ## Do it again
 
 `.github/workflows/study.yml` does all three from nothing on GitHub's free machines, without an account anywhere else: fork the
-repository, open Actions, study, Run workflow. The numbers here come from the runs
+repository, open Actions, study, Run workflow. On your own computer the second and the third are
+
+```bash
+python -m deforestation.download_open --kind clear            # the eight sites, without the clouds
+python -m deforestation.learn_change dinov2_small             # taught at seven sites, scored at the eighth, eight times
+python -m deforestation.learn_change dinov2_small --keep      # taught at all eight, and kept for watch.py
+python -m deforestation.watch --places                        # the places that were drawn by lot
+```
+
+The numbers here come from the runs
 [53291011361](https://github.com/Joshua-Anojulu/satellite-deforestation-classifier/actions/runs/53291011361) (pictures, networks, first experiment),
 [53297371388](https://github.com/Joshua-Anojulu/satellite-deforestation-classifier/actions/runs/53297371388) (second) and
 [53309549151](https://github.com/Joshua-Anojulu/satellite-deforestation-classifier/actions/runs/53309549151) (third), all of

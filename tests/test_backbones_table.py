@@ -145,11 +145,26 @@ def test_what_the_page_says_about_the_taught_layer():
         assert clear in (None, higher(taught, rival, "clear")), rival
         assert tables.overall(KEPT, "study", taught) > tables.overall(KEPT, "study", rival)
         assert tables.overall(KEPT, "clear", taught) > tables.overall(KEPT, "clear", rival)
-    for page in ("README.md", "docs/backbones.md"):
-        before, after, clear = (f"{tables.overall(KEPT, kind, f'dinov2_small, {way}'):.2f}" for kind, way in (
-            ("study", "as it comes"), ("study", "taught the question"), ("clear", "taught the question")))
-        assert (before, after, clear) == ("0.22", "0.40", "0.51")
-        assert re.search(rf"goes from {before} to {after}, and to {clear}", words(page)), page
+    before, after, clear = (f"{tables.overall(KEPT, kind, f'dinov2_small, {way}'):.2f}" for kind, way in (
+        ("study", "as it comes"), ("study", "taught the question"), ("clear", "taught the question")))
+    assert (before, after, clear) == ("0.22", "0.40", "0.51")
+    assert f"goes from {before} to {after}, and to {clear}" in words("docs/backbones.md")
+    readme = words("README.md")
+    assert f"In the ResNet50's place it scores {before}." in readme
+    assert f"Same network, same pictures: {before} became {after}, and {clear} once the clouds were taken out" in readme
+
+
+def test_what_the_readme_says_about_the_first_version():
+    accuracy = {f"{100 * KEPT['eurosat'][seed]['test_accuracy']:.1f}" for seed in tables.seeds(KEPT)}
+    plain = mean(tables.trained(KEPT, "study", "as it comes"))
+    floor = tables.overall(KEPT, "study", "every square")
+    readme = words("README.md")
+    assert f"it's right {' to '.join(sorted(accuracy))}% of the time" in readme
+    assert f"In eight tropical forests it scores F1 {plain:.2f}, where marking every square scores {floor:.2f}." in readme
+    means = [tables.overall(KEPT, kind, f"{name}, as it comes") for kind in ("study", "clear") for name in tables.CLASSIFIERS if name != "resnet50"]
+    means += [mean(tables.trained(KEPT, kind, "as it comes")) for kind in ("study", "clear")]
+    for page in (readme, words("docs/backbones.md")):
+        assert f"lands between {min(means):.2f} and {max(means):.2f}, close to the {floor:.2f} of calling every square lost" in page
 
 
 def test_what_the_pages_say_about_the_twelve_places():
@@ -160,30 +175,87 @@ def test_what_the_pages_say_about_the_twelve_places():
     middle, half = mean(layer), 2.200985 * stdev(layer) / math.sqrt(12)                      # Student's t, 11 degrees of freedom
     flagged, right, lost = (sum(KEPT["places"][place][what] if what == "lost" else KEPT["places"][place]["flagged"]["dinov2_small"][what]
                                 for place in tables.LOT) for what in (0, 1, "lost"))
-    docs, readme = words("docs/backbones.md"), words("README.md")
-    assert f"Its mean F1 there is {middle:.2f}." in docs and f"F1 {middle:.2f} on average" in readme
+    docs = words("docs/backbones.md")
+    assert f"Its mean F1 there is {middle:.2f}." in docs
     assert f"is {middle - half:.2f} to {middle + half:.2f}, by Student's t over the twelve places" in docs
+    assert f"For this tool the 95% interval is {middle - half:.2f} to {middle + half:.2f}." in words("README.md")
     assert f"it flags {flagged:,} squares. {right:,} of them are lost in the record, {100 * right / flagged:.0f} of 100" in docs
     assert f"it finds {100 * right / lost:.0f} of 100 that are" in docs
-    assert f"It finds {100 * right / lost:.0f} of 100 lost squares, and {100 * right / flagged:.0f} of 100 that it marks" in readme
-    assert f"from {min(layer):.2f} in Borneo to {max(layer):.2f} in Angola" in readme
     assert layer.index(min(layer)) == list(tables.LOT).index("place_256") and layer.index(max(layer)) == list(tables.LOT).index("place_127")
-    assert f"gets {mean(ndvi):.2f} there, and {mean(b for _, b in where):.2f} on the kind of pictures that suits it better" in readme
 
 
-def test_what_the_readme_says_came_back_of_the_study():
+def test_the_table_at_the_top_of_the_readme():
+    """At all twelve places together, in another way than tools/backbones_table.py does it."""
+    rows = [line.replace("**", "").split(" | ") for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if line.startswith("| ")][2:7]
+    assert [row[0].removeprefix("| ") for row in rows] == [label.replace("**", "") for label in tables.README.values()]
+    for name, (_, finds, right, f1) in zip(tables.README, rows):
+        places = [KEPT["places"][place] for place in tables.LOT]
+        if name == "every square":
+            counts = [(row["squares"], row["lost"], row["lost"]) for row in places]
+        else:
+            counts = [(*row["flagged"][name], row["lost"]) for row in places if name in row["flagged"]]
+        marked, hit, lost = (sum(column) for column in zip(*counts))
+        assert (finds, right) == (f"{100 * hit / lost:.0f}", f"{100 * hit / marked:.0f}"), name
+        assert f1.removesuffix(" |") == f"{mean(2 * h / (m + n) for m, h, n in counts):.2f}", name
+    assert float(rows[0][2]) < 50 and "More than half of what it marks isn't counted as lost" in words("README.md")
+
+
+def test_the_near_misses():
+    said = {}
+    for share in ("0.10", "0.05", "0.01"):
+        rows = [KEPT["places"][place] for place in tables.LOT]
+        for row in rows:
+            marked, right = row["flagged"]["dinov2_small"]
+            assert right <= row["smaller_losses"][share][0] <= marked and row["lost"] <= row["smaller_losses"][share][1] <= row["squares"]
+        said[share] = (f"{100 * sum(row['smaller_losses'][share][0] for row in rows) / sum(row['flagged']['dinov2_small'][0] for row in rows):.0f}",
+                       f"{100 * sum(row['smaller_losses'][share][1] for row in rows) / sum(row['squares'] for row in rows):.0f}")
+    ten, five, one = said.values()
+    assert f"{ten[0]} of 100 marked squares lost at least a tenth of their area, against {ten[1]} of 100 squares in general." in words("README.md")
+    docs = words("docs/backbones.md")
+    assert f"Of 100 marks {ten[0]} have at least 10% of their area lost, {five[0]} at least 5% and {one[0]} at least 1%." in docs
+    assert f"Of 100 squares in general it's {ten[1]}, {five[1]} and {one[1]}." in docs
+
+
+def test_the_page_with_all_twelve_places():
+    page = (ROOT / "docs" / "places.md").read_text(encoding="utf-8")
+    names = re.findall(r"^## (.+): (0\.\d\d)$", page, flags=re.M)
+    label = {**tables.LOT, "kalimantan": "Central Kalimantan, Indonesia, the ninth site of the study"}
+    key = {name: place for place, name in label.items()}
+    assert sorted(key[name] for name, _ in names) == sorted(KEPT["places"])
+    scores = [tables.tried(KEPT, key[name], "dinov2_small") for name, _ in names]
+    assert [f"{score:.2f}" for score in scores] == [f1 for _, f1 in names]
+    assert scores[:12] == sorted(scores[:12], reverse=True) and key[names[12][0]] == "kalimantan"
+    box = {f"place_{one['number']}": one["bbox"] for one in json.loads((ROOT / "deforestation" / "places.json").read_text())}
+    box["kalimantan"] = tables.SITES["kalimantan"]["bbox"]
+    for (name, _), part in zip(names, page.split("\n## ")[1:]):
+        row = KEPT["places"][key[name]]
+        marked, right = row["flagged"]["dinov2_small"]
+        assert f"It finds {right:,} of {row['lost']:,} lost squares ({100 * right / row['lost']:.0f}%), and {100 * right / marked:.0f} of 100 marks are right." in part
+        assert " ".join(f"{box[key[name]][side]:g}" for side in ("west", "south", "east", "north")) in part
+        picture = re.search(r"\]\((places/[\w-]+\.jpg)\)", part)[1]
+        assert (ROOT / "docs" / picture).stat().st_size > 50_000
+
+
+def test_every_link_of_these_pages_leads_somewhere():
+    for name in ("README.md", "docs/backbones.md", "docs/places.md", "docs/study.md"):
+        page = ROOT / name
+        for link in re.findall(r"\]\((?!https?:)([^)#]+)(?:#[^)]*)?\)", page.read_text(encoding="utf-8")):
+            assert (page.parent / link).exists(), f"{name}: {link}"
+
+
+def test_what_came_back_of_the_study():
     plain, adapted = tables.WAYS["cnn"], tables.WAYS["adabn"]
 
     def at(site, way, kind):
         return [tables.scores(KEPT, kind, f"{seed}, {way}")[site] for seed in tables.seeds(KEPT)]
     times = {3: "three", 5: "five"}[len(tables.seeds(KEPT))]
-    readme = words("README.md")
-    assert f"the network was trained {times} more times. Of the three collapses, one is solid" in readme
+    study = words("docs/study.md")
+    assert f"the network was trained {times} more times. Of the three collapses, one is solid" in study
     assert max(score for kind in tables.KINDS for score in at("mai_ndombe_drc", plain, kind)) < 0.11
     cloudy, clear = (mean(at("tshopo_drc", plain, kind)) for kind in ("study", "clear"))
-    assert f"At Tshopo it gets {cloudy:.2f} while clouds cover the picture of 2024, and {clear:.2f} without them" in readme
+    assert f"At Tshopo it gets {cloudy:.2f} while clouds cover the picture of 2024, and {clear:.2f} without them" in study
     assert max(at("tshopo_drc", plain, "study")) < min(at("tshopo_drc", plain, "clear")) - 0.1
-    assert f"At Gran Chaco it no longer collapses ({mean(at('gran_chaco_paraguay', plain, 'study')):.2f})" in readme
+    assert f"At Gran Chaco it no longer collapses ({mean(at('gran_chaco_paraguay', plain, 'study')):.2f})" in study
     assert mean(at("tshopo_drc", adapted, "study")) > cloudy + 0.1
     assert mean(at("mai_ndombe_drc", adapted, "clear")) > mean(at("mai_ndombe_drc", plain, "clear")) + 0.1
     gains = [f"{mean(tables.trained(KEPT, kind, way)):.2f}" for kind in ("study", "clear") for way in (plain, adapted)]
@@ -206,11 +278,14 @@ def test_calling_every_square_lost_beats_the_classifier_of_the_study():
     """0.17 is the mean that the study found for it. tests/test_published_numbers.py holds that one."""
     floor = tables.overall(KEPT, "study", "every square")
     assert f"{floor:.2f}" == "0.19"
-    assert "it got F1 0.17 in eight real forests, and calling every square lost would have got 0.19" in words("README.md")
+    assert f"marking every square scores {floor:.2f} on average at these sites, more than the classifier's 0.17" in words("docs/study.md")
 
 
 def test_the_kept_layer_is_as_small_as_the_readme_says():
     from deforestation import learn_change
     path = learn_change.KEPT / "dinov2_small.json"
     kept = json.loads(path.read_text())
-    assert f"one layer of {len(kept['weight']) + 1:,} numbers, {len(path.read_bytes()) / 1024:.0f} KB" in words("README.md")
+    readme = words("README.md")
+    assert f"a logistic regression on those {len(kept['weight']):,} numbers, {len(path.read_bytes()) / 1024:.0f} KB in all" in readme
+    apart = sum((width // 64) * (height // 64) for *_, width, height in (tables.grid(tables.SITES[site]["bbox"]) for site in tables.PLACES))
+    assert f"It learned from {apart:,} squares at eight forests." in readme

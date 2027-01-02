@@ -3,7 +3,7 @@
 The training run's own metrics files were never archived, but its two confusion
 matrices were committed as figures, and a count matrix carries everything the
 classifier section claims. paper/results_summary.md transcribes both figures into
-count tables; this suite adds them up and checks the result against the README,
+count tables; this suite adds them up and checks the result against docs/study.md,
 paper/paper.md and paper/paper.tex.
 
 So these are the classifier claims a reader can verify without downloading
@@ -27,7 +27,7 @@ def _flat(text: str) -> str:
 
 
 DOCS = {name: _flat((REPO_ROOT / name).read_text(encoding="utf-8"))
-        for name in ("README.md", "paper/paper.md", "paper/paper.tex",
+        for name in ("docs/study.md", "paper/paper.md", "paper/paper.tex",
                      "paper/results_summary.md")}
 
 RGB = read_confusion("rgb")
@@ -49,7 +49,7 @@ def test_the_two_runs_scored_the_same_images():
 def test_the_rgb_accuracy_is_the_published_98_26_percent():
     assert RGB.correct == 2653
     assert round(RGB.accuracy * 100, 2) == 98.26
-    for name in ("README.md", "paper/paper.md", "paper/results_summary.md"):
+    for name in ("docs/study.md", "paper/paper.md", "paper/results_summary.md"):
         assert "98.26" in DOCS[name], f"{name} does not quote the accuracy it should"
 
 
@@ -59,21 +59,21 @@ def test_the_13_band_accuracy_is_the_published_98_22_percent():
     assert "98.22" in DOCS["paper/paper.md"]
 
 
-def test_the_readme_gives_the_same_numbers():
-    """The sentences of the README, not only the paper's."""
-    readme = DOCS["README.md"].replace("**", "")
+def test_the_page_of_the_study_gives_the_same_numbers():
+    """The sentences of docs/study.md, not only the paper's."""
+    page = DOCS["docs/study.md"].replace("**", "")
     worst = min(RGB.classes, key=RGB.f1)
     for text in (f"{RGB.accuracy:.1%} on EuroSAT", f"{RGB.correct:,} of {RGB.total:,} for the RGB model",
                  f"{MS.correct:,} for the 13-band one", f"{RGB.accuracy:.2%} test accuracy on {RGB.total:,} held-out images",
                  f"macro-F1 {RGB.macro_f1():.3f}", f"The weakest class is {worst} at F1 {RGB.f1(worst):.3f}",
                  f"scores {MS.accuracy:.2%}"):
-        assert text in readme, f"README.md does not say: {text}"
+        assert text in page, f"docs/study.md does not say: {text}"
 
 
 def test_the_two_models_differ_by_one_image():
     """This is the whole multispectral null result: ten extra bands, one image."""
     assert RGB.correct - MS.correct == 1
-    assert "one image" in DOCS["README.md"]
+    assert "one image" in DOCS["docs/study.md"]
 
 
 def test_the_macro_f1_is_the_published_0_982():
@@ -95,7 +95,7 @@ def test_permanentcrop_is_the_weakest_class_and_sits_below_0_97():
     assert round(RGB.f1("PermanentCrop"), 3) == 0.969
     assert RGB.f1("PermanentCrop") < 0.97
 
-    for name in ("README.md", "paper/paper.md", "paper/paper.tex",
+    for name in ("docs/study.md", "paper/paper.md", "paper/paper.tex",
                  "paper/results_summary.md"):
         assert "PermanentCrop" in DOCS[name] and "0.969" in DOCS[name], \
             f"{name} still hides the weakest class"
@@ -121,10 +121,10 @@ def test_no_document_claims_a_per_class_floor_the_matrix_does_not_support(name):
 
 
 def test_the_biggest_mistake_is_seven_rivers_read_as_highways():
-    """The README's alt text for the figure says this, so it has to be true."""
+    """The alt text for the figure in docs/study.md says this, so it has to be true."""
     count, true, predicted = RGB.off_diagonal()[0]
     assert (count, true, predicted) == (7, "River", "Highway")
-    assert "7 rivers read as highways" in DOCS["README.md"]
+    assert "7 rivers read as highways" in DOCS["docs/study.md"]
 
 
 def test_the_transcribed_matrix_is_what_the_summary_says_it_is():

@@ -38,6 +38,8 @@ LOT = {"place_14": "Maranhão, Brazil", "place_60": "western Amazon, Brazil", "p
        "place_246": "central Angola", "place_256": "Central Kalimantan, Indonesia", "place_258": "Bahia, Brazil"}
 RIVALS = {"dinov2_small": "the kept layer", "colours": "taught colours", "ndvi": "NDVI's rule",
           "ndvi, as in the study": "NDVI's rule, pictures as in the study"}
+README = {"dinov2_small": "**this tool**", "colours": "the same layer on plain colours, without DINOv2", "ndvi": "NDVI, the usual greenness index",
+          "ndvi, as in the study": "NDVI on the pictures that suit it better, at 11 of the places", "every square": "marking every square"}
 
 
 def squares(site: str) -> int:
@@ -80,7 +82,8 @@ def collect(folder: Path) -> dict:
     for path in sorted(folder.glob("places/*.json")):
         row = json.loads(path.read_text())
         out["places"][path.stem] = {"squares": row["squares"], "lost": row[BEST]["gfw_reference_cells"], "flagged": {
-            name: [row[name]["model_detected_cells"], row[name]["true_positives"]] for name in RIVALS if name in row}}
+            name: [row[name]["model_detected_cells"], row[name]["true_positives"]] for name in RIVALS if name in row},
+            "smaller_losses": row["smaller_losses"]}
     return out
 
 
@@ -162,6 +165,33 @@ def drawn(data, how=f1):
                                          row("Kalimantan, the ninth site of the study", ["kalimantan"])])
 
 
+def together(data, name):
+    """(marked, marked and lost, lost) over the twelve places, or over those where there was a picture for it."""
+    rows = [data["places"][place] for place in LOT]
+    if name == "every square":
+        return sum(row["squares"] for row in rows), *[sum(row["lost"] for row in rows)] * 2
+    got = [(*row["flagged"][name], row["lost"]) for row in rows if name in row["flagged"]]
+    return tuple(map(sum, zip(*got)))
+
+
+def smaller(data, share):
+    """Of 100 marks and of 100 squares in general, how many lost at least this share of their area, at all twelve places together."""
+    rows = [data["places"][place] for place in LOT]
+    marked, there = (sum(row["smaller_losses"][share][n] for row in rows) for n in (0, 1))
+    return 100 * marked / sum(row["flagged"][BEST][0] for row in rows), 100 * there / sum(row["squares"] for row in rows)
+
+
+def readme(data):
+    """The table at the top of the README."""
+    rows = []
+    for name, label in README.items():
+        marked, right, lost = together(data, name)
+        scored = [v for place in LOT if (v := tried(data, place, name)) is not None]
+        bold = "**" if name == "dinov2_small" else ""
+        rows.append([label, *(f"{bold}{value}{bold}" for value in (f"{100 * right / lost:.0f}", f"{100 * right / marked:.0f}", f"{mean(scored):.2f}"))])
+    return table(["", "finds, of 100 lost squares", "right, of 100 marks", "F1"], rows)
+
+
 def page(data: dict) -> dict[str, str]:
     """Every table of docs/backbones.md, by name."""
     per_site = {f"{seed}, as it comes": f"ResNet50, seed {seed[-2:]}" for seed in seeds(data)}
@@ -181,5 +211,5 @@ def page(data: dict) -> dict[str, str]:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["collect"]:
         DATA.write_text(json.dumps(collect(Path(sys.argv[2])), indent=1) + "\n")
-    for name, text in page(json.loads(DATA.read_text())).items():
+    for name, text in {**page(json.loads(DATA.read_text())), "README": readme(json.loads(DATA.read_text()))}.items():
         print(f"\n{name}\n\n{text}")
