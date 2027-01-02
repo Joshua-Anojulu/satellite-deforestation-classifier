@@ -307,3 +307,24 @@ in turn. So no site of the study can say any more how good it is. New places can
 - **The rivals:** the taught colours, kept in the same way, and NDVI's rule.
 - **What counts as better:** a higher mean F1 over the twelve, and a higher F1 at nine or more of them.
 - If the layer isn't better than both, the README doesn't recommend it.
+
+### A fourth experiment: the infrared as well
+
+*Written before its first run. Known by then: everything above, and all the results.*
+
+DINOv2 only gets red, green and blue, in a picture whose colours were stretched until they match
+EuroSAT's. So it never sees the infrared, and it can't know how bright the land really is. The taught
+colours know both, and no shapes: the mean and the spread of four bands in both pictures. This
+experiment gives the one layer both at once (`dinov2_small+colours`).
+
+- Everything else stays as it was: taught at seven sites, set up by the seven, scored at the eighth. It
+  runs on the pictures without the clouds, because those are what the kept layer gets.
+- **What counts as better:** a higher mean F1 than DINOv2 small alone, and a higher F1 at six or more of
+  the eight sites. Only then a layer with both is kept.
+- The first twelve places of the lot have been looked at by now. So a new layer would get its one try at
+  the next twelve, and so would the old one. The new one takes over if its mean F1 is higher there, and
+  if it is higher at nine or more of them.
+- If it isn't better at the eight sites, the old layer stays, and nobody tries anything at the next twelve.
+
+And one count that no rule hangs on. A square is lost if the record has at least 25% of it as lost. Of the
+squares that the kept layer marked at the first twelve places, how many have at least 1, 5 or 10%?
