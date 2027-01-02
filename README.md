@@ -181,7 +181,7 @@ python -m deforestation.run_all_sites        # CNN / AdaBN / NDVI, scored vs GFW
 python -m deforestation.plot_multisite       # paper/figures/multisite_f1_comparison.png
 ```
 
-The frozen networks need neither an account nor EuroSAT for the question that works:
+Teaching the layer needs neither an account nor EuroSAT:
 
 ```bash
 python -m deforestation.download_open --kind clear     # the same eight sites from open archives, without the clouds
@@ -313,7 +313,9 @@ question and are not part of the result above:
 
 - EuroSAT: Helber et al., *IEEE JSTARS*, 2019.
 - Forest-loss reference: Hansen et al., *Science*, 2013, through Global Forest Watch.
-- Imagery: Copernicus Sentinel-2 (ESA), via the Copernicus Data Space Ecosystem.
+- Imagery: Copernicus Sentinel-2 (ESA). The study got it through the Copernicus Data Space Ecosystem, everything
+  since through Microsoft's Planetary Computer and Google's public bucket.
+- DINOv2: Oquab et al., *Transactions on Machine Learning Research*, 2024. Weights by Meta, Apache 2.0.
 - Roads, for `forecast/` only: © OpenStreetMap contributors, Open Database License, in the extracts of
   Geofabrik. This repository keeps counts and checksums of them and no map data.
 
