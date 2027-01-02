@@ -1,7 +1,7 @@
 name: study
 on:
   push:
-    branches: [try-places]
+    branches: [ndvi-places]
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        place: [14, 60, 126, 127, 159, 160, 197, 220, 226, 246, 256, 258, kalimantan]
+        place: [14, 60, 126, 127, 159, 160, 197, 220, 226, 246, 256, 258]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,19 +24,4 @@ jobs:
           uv pip install --python .venv/bin/python timm numpy rasterio requests scikit-learn scipy matplotlib seaborn pillow
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           echo "SATCLF_DATA_ROOT=$PWD/data" >> "$GITHUB_ENV"
-      - run: python -u -m deforestation.watch --places "${{ matrix.place }}"
-      - if: always()
-        run: |
-          for file in data/deforestation/multi/places/*.jpg; do
-            [ -f "$file" ] && { echo "PICTURE $(basename "$file")"; base64 -w 1000 "$file" | sed 's/^/JPG>/'; }
-          done
-          cat data/deforestation/sites/*.json | head -c 20000
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: place-${{ matrix.place }}
-          path: |
-            data/deforestation/multi/places/*.jpg
-            data/deforestation/sites/*.tif
-            data/deforestation/sites/*.json
-          retention-days: 7
+      - run: python -u scratch/ndvi_places.py "place_${{ matrix.place }}"
