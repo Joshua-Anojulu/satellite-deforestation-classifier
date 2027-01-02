@@ -244,9 +244,9 @@ def test_flagged_squares_that_overlap_count_once():
 
 def test_the_layer_and_its_rivals_are_held_against_the_record(here, tmp_path, monkeypatch):
     def record(path, url, year_a, year_b, min_loss_frac):
-        assert (url, year_a, year_b, min_loss_frac) == (learn_change.gfc_url("here"), 2016, 2024, 0.25)
+        assert (url, year_a, year_b) == (learn_change.gfc_url("here"), 2016, 2024)
         rows, across = np.load(path)["grid_shape"]
-        return np.tile(np.arange(across) >= across // 2 + 1, (rows, 1))
+        return np.tile(np.arange(across) >= across // 2 + 1 - {0.25: 0, 0.1: 1, 0.05: 2, 0.01: 9}[min_loss_frac], (rows, 1))
     monkeypatch.setattr(learn_change, "build_reference", record)
     straight, maps = watch.paint, []
     monkeypatch.setattr(watch, "paint", lambda key, flagged, **how: maps.append(flagged) or straight(key, flagged, **how))
@@ -258,6 +258,9 @@ def test_the_layer_and_its_rivals_are_held_against_the_record(here, tmp_path, mo
     assert list(maps[0]) == ["marked", "lost in the record"]
     assert lost.sum() < flagged.sum() and lost.any(0).argmax() == grid_shape[1] // 2 + 1
     assert got["colours"]["true_positives"] == 0                                # this one was made to say the opposite
+    near, right, marked = got["marked_and_lost_from"], got["dinov2_small"]["true_positives"], got["dinov2_small"]["model_detected_cells"]
+    assert near["0.25"] == right < near["0.10"] <= near["0.05"] <= near["0.01"] == marked
+    assert near["0.10"] - right == grid_shape[0]                                # one more column of squares
     assert got["ndvi, as in the study"] == got["ndvi"]                          # here both kinds look the same
     assert [(tag, kind) for _, _, tag, kind in here] == [("2016", "clear"), ("2024", "clear"), ("2016", "study"), ("2024", "study")]
     from PIL import Image

@@ -1,6 +1,7 @@
 """The layer that is taught what forest loss is at seven sites and scored at the eighth, on sites that are made up.
 
 It needs torch. Without it these tests skip themselves. On GitHub they may not."""
+import argparse
 import json
 import os
 
@@ -167,6 +168,20 @@ def test_greenness_is_the_ndvi_of_the_rule_that_it_stands_in_for(tmp_path, monke
     assert got.shape == (15, 2)
     assert got[:, 0] == pytest.approx(seen[0], rel=1e-5)
     assert (got[:, 1] > 0.1).all()
+
+
+def test_two_kinds_of_features_stand_side_by_side(tmp_path, monkeypatch):
+    monkeypatch.setattr(change, "SITES_DIR", tmp_path)
+    for year, tone in ((2016, 0), (2024, 900)):
+        picture(tmp_path / f"a_{year}.tif", tone, year)
+    alone = {name: change.gather(name, "a", tmp_path)["sides"] for name in change.PLAIN}
+    both = change.gather("+".join(change.PLAIN), "a", tmp_path)["sides"]
+    for side in (0, 1):
+        assert np.array_equal(both[side], np.hstack([alone[name][side] for name in change.PLAIN]))
+    assert both[0].shape == (15, 10) and not np.array_equal(both[0], both[1])
+    assert change.known("dinov2_small+colours") == "dinov2_small+colours"
+    with pytest.raises(argparse.ArgumentTypeError, match="magic is none of"):
+        change.known("colours+magic")
 
 
 def test_from_the_pictures_to_the_result_files(tmp_path, monkeypatch):

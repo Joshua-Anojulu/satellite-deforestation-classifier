@@ -11,6 +11,8 @@ The features come from a frozen backbone (src/backbones.py), or from no network 
     colours      the mean and the spread of the four bands in the square, in each picture
     greenness    the mean and the spread of its NDVI, in each picture
 
+or from several of them side by side, as in dinov2_small+colours.
+
 Run:  python -m deforestation.learn_change dinov2_small          # taught at seven sites, scored at the eighth, eight times
       python -m deforestation.learn_change dinov2_small --keep   # taught at all eight, and kept for watch.py
 """
@@ -79,13 +81,13 @@ def gather(name, key, work):
     for year in (2016, 2024):
         tif, squares = SITES_DIR / f"{key}_{year}.tif", work / f"{key}_{year}.npz"
         patchify.patchify(str(tif), str(squares), stride=STRIDE)
-        sides.append(measure(tif, name) if name in PLAIN else look(name, np.load(squares)["patches"]))
+        sides.append(np.hstack([measure(tif, part) if part in PLAIN else look(part, np.load(squares)["patches"]) for part in name.split("+")]))
     return {"sides": sides, "place": np.load(squares)["grid_rc"]}
 
 
-def record(key, work, place):
-    """Whether the forest of each square was lost, by Global Forest Watch."""
-    return build_reference(str(work / f"{key}_2024.npz"), gfc_url(key), 2016, 2024, min_loss_frac=HEADLINE)[place[:, 0], place[:, 1]]
+def record(key, work, place, share=HEADLINE):
+    """Whether each square lost at least that share of its forest, by Global Forest Watch."""
+    return build_reference(str(work / f"{key}_2024.npz"), gfc_url(key), 2016, 2024, min_loss_frac=share)[place[:, 0], place[:, 1]]
 
 
 # ---- the one layer ----
@@ -216,10 +218,16 @@ def main(name, keep=False):
         print(f"{key:20s} F1 {result['f1']:.3f}  precision {result['precision']:.2f}  recall {result['recall']:.2f}  {how}", flush=True)
 
 
-if __name__ == "__main__":
+def known(name):
     from src.backbones import FROZEN
+    if strange := set(name.split("+")) - {*FROZEN, *PLAIN}:
+        raise argparse.ArgumentTypeError(f"{', '.join(sorted(strange))} is none of {', '.join([*FROZEN, *PLAIN])}")
+    return name
+
+
+if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Teach one linear layer to see forest loss, and score it where it has never been.")
-    ap.add_argument("features", choices=[*FROZEN, *PLAIN])
+    ap.add_argument("features", type=known)
     ap.add_argument("--keep", action="store_true", help="Teach it at all eight sites and keep it for watch.py.")
     args = ap.parse_args()
     main(args.features, args.keep)
