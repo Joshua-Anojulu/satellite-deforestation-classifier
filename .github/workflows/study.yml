@@ -1,7 +1,7 @@
 name: study
 on:
   push:
-    branches: [early4]
+    branches: [early5]
 permissions:
   contents: read
   actions: read
@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         kind: [study, clear, eurosat]
-        model: [resnet50-42, resnet50-45]
+        model: [resnet50-43]
         site: [rondonia, sao_felix_xingu, mato_grosso, riau_sumatra, tshopo_drc, mai_ndombe_drc, santa_cruz_bolivia, gran_chaco_paraguay]
     env:
       MODEL: ${{ matrix.model }}
