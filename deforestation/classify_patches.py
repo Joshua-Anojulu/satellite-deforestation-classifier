@@ -42,9 +42,10 @@ def _adabn_adapt(model, patches, eval_transform, device, batch_size):
             m.reset_running_stats()
             m.momentum = None            # cumulative moving average -> exact stats
     model.train()
+    mixed = patches[np.random.default_rng(0).permutation(len(patches))]
     with torch.no_grad():
-        for start in range(0, len(patches), batch_size):
-            chunk = patches[start:start + batch_size]
+        for start in range(0, len(mixed), batch_size):
+            chunk = mixed[start:start + batch_size]
             if len(chunk) == 1 and start:      # one square alone has no spread
                 continue
             tensors = torch.stack([eval_transform(Image.fromarray(p)) for p in chunk]).to(device)
