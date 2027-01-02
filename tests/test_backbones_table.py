@@ -69,13 +69,14 @@ def test_the_results_of_a_run_become_counts(tmp_path):
 
 def test_a_layer_that_was_taught_has_one_result_and_the_same_record(tmp_path):
     written(tmp_path, "dinov2_small", "study", "rondonia", cnn=(10, 5), adabn=(20, 8), ndvi=(30, 9))
-    written(tmp_path, "colours", "study", "rondonia", taught=(50, 30))
+    written(tmp_path, "taught-dinov2_small", "study", "rondonia", taught=(50, 30))
     got = tables.collect(tmp_path)
     assert got["lost"] == {"rondonia": 40}
-    assert got["flagged"]["study"]["colours, taught the question"] == {"rondonia": [50, 30]}
-    other = json.loads((tmp_path / "colours" / "study" / "rondonia.json").read_text())
+    assert got["flagged"]["study"]["dinov2_small, taught the question"] == {"rondonia": [50, 30]}
+    assert got["flagged"]["study"]["dinov2_small, as it comes"] == {"rondonia": [10, 5]}
+    other = json.loads((tmp_path / "taught-dinov2_small" / "study" / "rondonia.json").read_text())
     other["taught"]["0.25"]["gfw_reference_cells"] = 41
-    (tmp_path / "colours" / "study" / "rondonia.json").write_text(json.dumps(other))
+    (tmp_path / "taught-dinov2_small" / "study" / "rondonia.json").write_text(json.dumps(other))
     with pytest.raises(AssertionError, match="another record"):
         tables.collect(tmp_path)
 

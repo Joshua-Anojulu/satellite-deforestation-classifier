@@ -61,8 +61,8 @@ def correlation(flagged: int, right: int, lost: int, all_: int) -> float:
 
 
 def collect(folder: Path) -> dict:
-    """scores/<model>/<kind>/<site>.json, as run_all_sites.py and learn_change.py write them, scores/<model>/eurosat.json,
-    and scores/places/<place>.json, as watch.py writes them."""
+    """scores/<model>/<kind>/<site>.json as run_all_sites.py writes them, scores/taught-<features>/<kind>/<site>.json as
+    learn_change.py does, scores/<model>/eurosat.json, and scores/places/<place>.json as watch.py does."""
     out = {"lost": {}, "eurosat": {}, "flagged": {}, "places": {}}
     share = f"{HEADLINE:.2f}"
     for path in sorted(folder.glob("*/eurosat.json")):
@@ -72,7 +72,7 @@ def collect(folder: Path) -> dict:
         model, kind, site = path.parts[-3], path.parts[-2], path.stem
         row = json.loads(path.read_text())
         for way in (way for way in (*WAYS, "ndvi") if way in row):
-            name = "ndvi" if way == "ndvi" else f"{model}, {WAYS[way]}"
+            name = "ndvi" if way == "ndvi" else f"{model.removeprefix('taught-')}, {WAYS[way]}"
             lost = row[way][share]["gfw_reference_cells"]
             assert out["lost"].setdefault(site, lost) == lost, f"{name} at {site} was held against another record"
             counts = [row[way][share]["model_detected_cells"], row[way][share]["true_positives"]]

@@ -156,9 +156,9 @@ jobs:
       - run: python -u -m deforestation.learn_change "$FEATURES"
       - name: Collect
         run: |
-          mkdir -p "scores/$FEATURES/$KIND"
+          mkdir -p "scores/taught-$FEATURES/$KIND"
           find data/deforestation/multi -name "*_result.json" | while read -r file; do
-            cp "$file" "scores/$FEATURES/$KIND/$(basename "$file" _result.json).json"
+            cp "$file" "scores/taught-$FEATURES/$KIND/$(basename "$file" _result.json).json"
           done
       - uses: *upload
         with:
@@ -179,10 +179,21 @@ jobs:
       - *uv
       - *install
       - run: python -u -m deforestation.watch --places "${{ matrix.place }}"
+      - name: Collect
+        run: |
+          mkdir -p scores/places
+          for file in data/deforestation/multi/places/*_result.json; do
+            cp "$file" "scores/places/$(basename "$file" _result.json).json"
+          done
       - uses: *upload
         with:
-          name: place-${{ matrix.place }}
-          path: data/deforestation/multi/places/*.jp*g
+          name: score-place-${{ matrix.place }}
+          path: scores
+          retention-days: 7
+      - uses: *upload
+        with:
+          name: picture-${{ matrix.place }}
+          path: data/deforestation/multi/places/*.jpg
           retention-days: 7
 
   table:
